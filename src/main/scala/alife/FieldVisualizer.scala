@@ -89,8 +89,8 @@ object FieldVisualizer:
           val z = if magSequence(idx) then 0xffff00ff else
             val d = (visualConversion(dhfSequence(i3) / maxDebris) * 255).toInt
             val h = (visualConversion(dhfSequence(i3 + 1) / maxHealth) * 255).toInt
-            val e = (visualConversion(dhfSequence(i3 + 2) / maxFood) * 255).toInt
-            (h << 16) | (e << 8) | d | 0xff000000
+            val f = (visualConversion(dhfSequence(i3 + 2) / maxFood) * 255).toInt
+            (h << 16) | (f << 8) | d | 0xff000000
           idx += 1
 
           loopFromUntil(0, pixelScale): dy =>
