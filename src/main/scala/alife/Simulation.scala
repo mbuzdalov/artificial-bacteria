@@ -18,7 +18,7 @@ import scala.compiletime.uninitialized
  * @param baseRandom the jumpable random number generator to seed frame-local random generators.
  * @param persistor the (nullable) persistence engine used to cache action computation of individuals
  */
-class Simulation private (val config: Config, val field: Field, baseRandom: JumpableGenerator, persistor: Persistor)
+class Simulation private (val config: Config, val field: Field, baseRandom: JumpableGenerator, persistor: Persistor | Null)
 extends AutoCloseable:
   if persistor != null then
     require(config == persistor.config, "Configurations in the arguments do not match")
