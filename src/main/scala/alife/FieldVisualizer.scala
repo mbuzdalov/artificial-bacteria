@@ -200,20 +200,24 @@ object FieldVisualizer:
       writeBuffer.reset()
       doneBuffer.reset()
     
+    private def waitForChangesAndPrepareReadBuffer(): Unit = synchronized:
+      while !anyChanges do wait()
+      anyChanges = false
+      val tmp = doneBuffer
+      doneBuffer = readBuffer
+      readBuffer = tmp
+    
+    private def swapWriteBufferAndNotifyOfChanges(): Unit = synchronized:
+      val tmp = doneBuffer
+      doneBuffer = writeBuffer
+      writeBuffer = tmp
+      anyChanges = true
+      notify()
+    
     inline def forReadBuffer(inline body: StateBuffer => Unit): Unit =
-      synchronized:
-        while !anyChanges do wait()
-        anyChanges = false
-        val tmp = doneBuffer
-        doneBuffer = readBuffer
-        readBuffer = tmp
+      waitForChangesAndPrepareReadBuffer()
       body(readBuffer)
     
     inline def forWriteBuffer(inline body: StateBuffer => Unit): Unit =
       body(writeBuffer)
-      synchronized:
-        val tmp = doneBuffer
-        doneBuffer = writeBuffer
-        writeBuffer = tmp
-        anyChanges = true
-        notify()
+      swapWriteBufferAndNotifyOfChanges()
