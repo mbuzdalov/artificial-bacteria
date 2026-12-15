@@ -1,9 +1,10 @@
 package alife
 
+import alife.art.ProceduralImages
 import alife.persistence.{PersistorFactory, SingleSourcePersistor}
 import alife.sound.{DefaultSynthesizer, SoundWriterJob}
-import alife.util.{DelayGate, SwingEx}
 import alife.util.Loops.*
+import alife.util.{DelayGate, SwingEx}
 
 import java.awt.*
 import java.awt.event.{ActionEvent, MouseAdapter, MouseEvent}
@@ -20,6 +21,11 @@ import scala.annotation.tailrec
  * A first attempt to run the bacteria system
  */
 object Main:
+  // these are removed from the config
+  // ideally to be configured from UI; to be implemented later
+  private val soundFrequency = 48000f
+  private val soundBufferSize = 128
+  
   private def loadProperties(args: Array[String]): Properties =
     val properties = Properties()
     val fileName = if args.length == 0 then "config.properties" else args(0)
@@ -56,6 +62,14 @@ object Main:
     brush(fontSize, this)
     def setValue(suffix: String): Unit = setText(prefix + suffix)
 
+  private def createSoundEnabledIcon(size: Int) = ProceduralImages.createProceduralImage(size, size): g =>
+    ProceduralImages.drawSpeaker(g, size, Color.LIGHT_GRAY)
+  
+  private def createSoundDisabledIcon(size: Int) = ProceduralImages.createProceduralImage(size, size): g =>
+    ProceduralImages.drawSpeaker(g, size, Color.DARK_GRAY)
+    g.setColor(Color.LIGHT_GRAY)
+    g.drawLine(0, size - 1, size - 1, 0)
+
   @tailrec
   private def drainClickQueue(queue: LinkedBlockingDeque[(Simulation, StepStatistics) => Unit],
                               context: Simulation, stats: StepStatistics): Unit =
@@ -74,9 +88,6 @@ object Main:
     val config = Config.parse(properties)
     val compatibleMonster = Monsters.chooseFor(config.actions)
     
-    val useSound = properties.getProperty("sound").toBoolean
-    val soundFrequency = properties.getProperty("soundFrequency").toFloat
-    val soundBufferSize = properties.getProperty("soundBufferSize").toInt
     val textWidth = properties.getProperty("textWidth").toInt
     val fontSize = properties.getProperty("fontSize").toInt
 
@@ -294,7 +305,13 @@ object Main:
       executePause(PausedState.Running)
 
     rightPane.add(restartButton)
-
+    
+    val soundToggleButton = JRadioButton()
+    soundToggleButton.setIcon(ImageIcon(createSoundDisabledIcon(64)))
+    soundToggleButton.setSelectedIcon(ImageIcon(createSoundEnabledIcon(64)))
+    soundToggleButton.setSelected(false)
+    rightPane.add(soundToggleButton)
+    
     val mouseClickHandler = new MouseAdapter:
       override def mouseClicked(e: MouseEvent): Unit =
         view.translate(e.getX, e.getY) match
@@ -340,13 +357,13 @@ object Main:
     window.setUndecorated(true)
     window.setVisible(true)
 
-    val soundWriter = if useSound then
-      val job = SoundWriterJob(DefaultSynthesizer, soundFrequency, soundBufferSize)
-      val soundThread = Thread(job, "Sound thread")
-      soundThread.setDaemon(true)
-      soundThread.start()
-      Some(job)
-    else None
+    val soundWriter = SoundWriterJob(DefaultSynthesizer, SoundWriterJob.Config(false, soundFrequency, soundBufferSize))
+    val soundThread = Thread(soundWriter, "Sound thread")
+    soundThread.start()
+    soundToggleButton.addActionListener: ev =>
+      val oldConfig = soundWriter.getConfig
+      val newConfig = oldConfig.copy(enabled = soundToggleButton.isSelected)
+      soundWriter.setConfig(newConfig)
 
     fieldDelayGate.reset()
     labelDelayGate.reset()
@@ -367,7 +384,8 @@ object Main:
     @tailrec
     def work(sim: Simulation): Unit = if !window.isVisible then
       sim.close()
-      soundWriter.foreach(_.clearField())
+      soundWriter.clearField()
+      soundWriter.close()
     else if restarted.getAndSet(false) then
       sim.close()
       view.resetState()
@@ -377,7 +395,7 @@ object Main:
       waitUntilUnpausedOrDead()
       work(sim) // will get closed and replaced in either of the two top cases
     else
-      soundWriter.foreach(_.setField(sim.field))
+      soundWriter.setField(sim.field)
       
       val stepStats = simulationDelayGate.runOrWait(sim.simulationStep())
 

@@ -1,0 +1,30 @@
+package alife.art
+
+import java.awt.geom.Ellipse2D
+import java.awt.{Color, Graphics2D, RenderingHints}
+import java.awt.image.BufferedImage
+
+object ProceduralImages:
+  inline def createProceduralImage(width: Int, height: Int)(painter: Graphics2D => Unit): BufferedImage =
+    val img = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+    val g = img.createGraphics()
+    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+    g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+    painter(g)
+    g.dispose()
+    img
+  
+  def drawSpeaker(g: Graphics2D, size: Int, color: Color): Unit =
+    g.setColor(Color.BLACK)
+    g.fillRect(0, 0, size, size)
+    g.setColor(color)
+    // magnet
+    g.fill(Ellipse2D.Double(size * (0.28 - 0.15), size * (0.5 - 0.15), size * 0.3, size * 0.3))
+    // outer rim
+    g.fill(Ellipse2D.Double(size * (0.58 - 0.3), size * (0.5 - 0.4), size * 0.6, size * 0.8))
+    // inner rim
+    g.setColor(Color.BLACK)
+    g.fill(Ellipse2D.Double(size * (0.58 - 0.27), size * (0.5 - 0.37), size * 0.54, size * 0.74))
+    // magnet cover
+    g.setColor(color)
+    g.fill(Ellipse2D.Double(size * (0.55 - 0.12), size * (0.5 - 0.13), size * 0.24, size * 0.26))
