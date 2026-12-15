@@ -115,7 +115,7 @@ class ConfigParsingTests extends AnyFlatSpec with should.Matchers:
     an[IllegalArgumentException] shouldBe thrownBy:
       Config.parse(props)
 
-  "Config.toByteArray" should "produce identical results on the reference" in:
+  "Config.toByteArray" should "produce bytes that are identical to the reference" in:
     val expected = s"${referenceV1ConfigBase}lifeConfigChecksum = $referenceV1ConfigChecksum\n"
     val found = String(referenceV1Config.toByteArray)
     found shouldEqual expected
