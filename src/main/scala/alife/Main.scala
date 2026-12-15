@@ -352,8 +352,8 @@ object Main:
     labelDelayGate.reset()
     simulationDelayGate.reset()
     
-    fieldDelayGate.setDelay(1e-3) // somewhat of a failsafe: the actual FPS on a commodity display cannot be 1000
-    labelDelayGate.setDelay(1e-3) // same
+    fieldDelayGate.setDelay(1e-2) // somewhat of a failsafe: the actual FPS on a commodity display cannot be 1000
+    labelDelayGate.setDelay(1e-2) // same
     
     inline def waitUntilUnpausedOrDead(): Unit =
       while paused.get() && window.isVisible do Thread.sleep(100)
@@ -388,8 +388,8 @@ object Main:
       mouseLargeDestroy.setEnabled(sim.canPerformInteractions)
       mousePutMonster.setEnabled(sim.canPerformInteractions)
       
-      val effectiveFPS = 1.0 / simulationDelayGate.lastLeadInTime
-      val visualFPS = 1.0 / fieldDelayGate.lastLeadInTime
+      val effectiveFPS = 1.0 / simulationDelayGate.lastExecutionFinishDelta
+      val visualFPS = 1.0 / fieldDelayGate.lastExecutionFinishDelta
       view.fetchField(sim.field)
       
       drainClickQueue(clickCommands, sim, stepStats)

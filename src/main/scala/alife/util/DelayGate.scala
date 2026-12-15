@@ -10,8 +10,8 @@ class DelayGate:
   private val myOffset = System.nanoTime()
   private var minimumDelayNanos: Long = 0
   private var nextAllowedTimeNanos: Long = 0
-  private var lastExecutionTimeNanos: Long = 0
-  private var lastLeadInTimeNanos: Long = 0
+  private var lastFinishTimestamp: Long = 0
+  private var lastFinishTimeDelta: Long = 0
 
   private def relativeNanoTime(): Long = System.nanoTime() - myOffset
   
@@ -35,27 +35,15 @@ class DelayGate:
   def setDelay(newDelay: Double): Unit = minimumDelayNanos = math.max(0, newDelay * 1e9).toLong
   
   /**
-   * Returns the last execution time of a task guarded by this gate, in seconds. If no tasks have ever been executed, returns zero.
-   * The execution time is measured on a best-effort basis as a timestamp difference between the moments when the
-   * task is about to be called and when the task has just returned.
-   * @return the last execution time.
+   * Returns the difference between the last and next-to-last execution finish timestamps.
+   * @return the difference between the last and next-to-last execution finish timestamps.
    */
-  def lastExecutionTime: Double = lastExecutionTimeNanos / 1e9
-  
-  /**
-   * Returns the lead-in time for the last task guarded by this gate, in seconds.
-   * This is the time between the corresponding method (`runOrSkip` or `runOrWait`) has entered and the task finished executing.
-   * If no tasks have ever been executed, returns zero.
-   *
-   * When using `runOrSkip`, this time is either not updated when the task is skipped, or is equal to `lastExecutionTime`
-   * when it is executed. When using `runOrWait`, this time includes the wait time.
-   * @return
-   */
-  def lastLeadInTime: Double = lastLeadInTimeNanos / 1e9
+  def lastExecutionFinishDelta: Double = lastFinishTimeDelta / 1e9
   
   /**
    * Runs the task given as `body` if the current time is past the gate trigger time, or skips it and returns immediately.
-   * On a successful execution, the gate trigger time is advanced by the configured delay time.
+   * On a successful execution, the gate trigger time is set to the timestamp of beginning task execution
+   * plus the configured delay time.
    *
    * This is an inline method with inlined body for performance.
    *
@@ -66,17 +54,18 @@ class DelayGate:
   inline def runOrSkip[T](inline body: => T): Option[T] =
     val entryTime = relativeNanoTime()
     if entryTime >= nextAllowedTimeNanos then
-      nextAllowedTimeNanos += minimumDelayNanos
+      nextAllowedTimeNanos = entryTime + minimumDelayNanos
       val result = body
-      lastExecutionTimeNanos = relativeNanoTime() - entryTime
-      lastLeadInTimeNanos = lastExecutionTimeNanos
+      val finishTime = relativeNanoTime()
+      lastFinishTimeDelta = finishTime - lastFinishTimestamp
+      lastFinishTimestamp = finishTime
       Some(result)
     else None
   
   /**
    * Runs the task given as `body`, doing this immediately if the current time is past the gate trigger time,
-   * and waiting for the trigger time to start if not. The gate trigger time is advanced by the configured delay time
-   * after the task is executed.
+   * and waiting for the trigger time to start if not. The gate trigger time is set to the timestamp
+   * of beginning task execution plus the configured delay time.
    *
    * This is an inline method with inlined body for performance.
    *
@@ -91,9 +80,9 @@ class DelayGate:
       val diff = nextAllowedTimeNanos - lastQueryTime
       Thread.sleep(diff / 1000000, (diff % 1000000).toInt)
       lastQueryTime = relativeNanoTime()
-    nextAllowedTimeNanos += minimumDelayNanos
     val result = body
     val finishTime = relativeNanoTime()
-    lastExecutionTimeNanos = finishTime - lastQueryTime
-    lastLeadInTimeNanos = finishTime - entryTime
+    nextAllowedTimeNanos = lastQueryTime + minimumDelayNanos
+    lastFinishTimeDelta = finishTime - lastFinishTimestamp
+    lastFinishTimestamp = finishTime
     result

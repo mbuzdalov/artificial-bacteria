@@ -6,8 +6,8 @@ import alife.util.Loops.*
 
 import java.awt.event.{MouseAdapter, MouseEvent, MouseWheelEvent}
 import java.awt.geom.{AffineTransform, Point2D}
-import java.awt.{Color, Graphics, Graphics2D}
 import java.awt.image.BufferedImage
+import java.awt.{Color, Graphics, Graphics2D}
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.JPanel
 import scala.util.chaining.scalaUtilChainingOps
@@ -33,23 +33,20 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
     override def run(): Unit =
       loopForever:
         delayGate.runOrWait:
-          val compWidth = getWidth
-          val compHeight = getHeight
-          val minWidth = math.max(overallocatedScaledImage.getWidth, compWidth)
-          val minHeight = math.max(overallocatedScaledImage.getHeight, compHeight)
-          if overallocatedScaledImage.getWidth < minWidth || overallocatedScaledImage.getHeight < minHeight then
-            val newWidth = math.max(2 * overallocatedScaledImage.getWidth, compWidth)
-            val newHeight = math.max(2 * overallocatedScaledImage.getHeight, compHeight)
-            overallocatedScaledImage = BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_ARGB)
+          buffers.forReadBuffer: buf =>
+            val compWidth = getWidth
+            val compHeight = getHeight
+            val minWidth = math.max(overallocatedScaledImage.getWidth, compWidth)
+            val minHeight = math.max(overallocatedScaledImage.getHeight, compHeight)
+            if overallocatedScaledImage.getWidth < minWidth || overallocatedScaledImage.getHeight < minHeight then
+              val newWidth = math.max(2 * overallocatedScaledImage.getWidth, compWidth)
+              val newHeight = math.max(2 * overallocatedScaledImage.getHeight, compHeight)
+              overallocatedScaledImage = BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_ARGB)
             
-          setToIntermediateToPanelTransform(intermediateToPanelTransform)
-          intermediateToPanelTransform.concatenate(viewportTransform)
-          intermediateToPanelTransform.concatenate(unscaledToIntermediateTransform)
-          
-          buffers.forReadBuffer(_.upload(
-            unscaledImage, overallocatedScaledImage,
-            intermediateToPanelTransform, FieldVisualizer.this
-          ))
+            setToIntermediateToPanelTransform(intermediateToPanelTransform)
+            intermediateToPanelTransform.concatenate(viewportTransform)
+            intermediateToPanelTransform.concatenate(unscaledToIntermediateTransform)
+            buf.upload(unscaledImage, overallocatedScaledImage, intermediateToPanelTransform, FieldVisualizer.this)
 
   private val thread = Thread(painter, "Field Visualizer Painter Thread")
   thread.setDaemon(true)
@@ -198,46 +195,27 @@ object FieldVisualizer:
 
   private class StateBuffers(w: Int, h: Int):
     private var readBuffer, writeBuffer, doneBuffer = StateBuffer(w, h)
-    private var readBufferBusy, anyChanges: Boolean = false
+    private var anyChanges: Boolean = false
     
-    def reset(): Unit =
+    def reset(): Unit = synchronized:
       readBuffer.reset()
       writeBuffer.reset()
       doneBuffer.reset()
     
-    inline def forReadBuffer[T](inline body: StateBuffer => T): T =
-      val buff = acquireReadBuffer()
-      val result = body(buff)
-      releaseReadBuffer()
-      result
-    
-    inline def forWriteBuffer[T](inline body: StateBuffer => T): T =
-      val buff = acquireWriteBuffer()
-      val result = body(buff)
-      releaseWriteBuffer()
-      result
-    
-    private def acquireReadBuffer(): StateBuffer = synchronized:
-      assert(!readBufferBusy)
-      while !anyChanges do
-        wait()
-      readBufferBusy = true
-      if anyChanges then
+    inline def forReadBuffer(inline body: StateBuffer => Unit): Unit =
+      synchronized:
+        while !anyChanges do wait()
         anyChanges = false
         val tmp = doneBuffer
         doneBuffer = readBuffer
         readBuffer = tmp
-      readBuffer
-      
-    private def releaseReadBuffer(): Unit = synchronized:
-      assert(readBufferBusy)
-      readBufferBusy = false
-      
-    private def acquireWriteBuffer(): StateBuffer = synchronized(writeBuffer)
+      body(readBuffer)
     
-    private def releaseWriteBuffer(): Unit = synchronized:
-      anyChanges = true
-      val tmp = doneBuffer
-      doneBuffer = writeBuffer
-      writeBuffer = tmp
-      notify()
+    inline def forWriteBuffer(inline body: StateBuffer => Unit): Unit =
+      body(writeBuffer)
+      synchronized:
+        val tmp = doneBuffer
+        doneBuffer = writeBuffer
+        writeBuffer = tmp
+        anyChanges = true
+        notify()
