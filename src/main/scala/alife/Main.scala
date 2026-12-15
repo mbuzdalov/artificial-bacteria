@@ -80,8 +80,6 @@ object Main:
     val textWidth = properties.getProperty("textWidth").toInt
     val fontSize = properties.getProperty("fontSize").toInt
 
-    val pixelScale = properties.getProperty("pixelScale").toInt
-
     val smallRadius = properties.getProperty("smallRadius").toInt
     val largeRadius = properties.getProperty("largeRadius").toInt
     val enableGenomeDumping = properties.getProperty("enableGenomeDumping").toBoolean
@@ -114,7 +112,7 @@ object Main:
     val simulationDelayGate = DelayGate()
     val labelDelayGate = DelayGate()
     
-    val view = FieldVisualizer(config.fieldWidth, config.fieldHeight, pixelScale, fieldDelayGate)
+    val view = FieldVisualizer(config.fieldWidth, config.fieldHeight, fieldDelayGate)
     view.setBackground(Color.BLACK)
 
     val rightPane = JPanel()
@@ -299,36 +297,37 @@ object Main:
 
     val mouseClickHandler = new MouseAdapter:
       override def mouseClicked(e: MouseEvent): Unit =
-        val (x, y) = view.translate(e.getX, e.getY)
-        
-        // Interactive actions shall check whether they can be performed, because this may change on the fly
-        if mouseSmallFood.isSelected
-          then clickCommands.addLast: (e, s) =>
-            if e.canPerformInteractions
-              then e.increaseFood(x, y, smallRadius, s.maxFood * 1.05)
-        if mouseLargeFood.isSelected
-          then clickCommands.addLast: (e, s) =>
-            if e.canPerformInteractions
-              then e.increaseFood(x, y, largeRadius, s.maxFood * 1.05)
-        if mouseSmallDestroy.isSelected
-          then clickCommands.addLast: (e, _) =>
-            if e.canPerformInteractions
-              then e.eraseEverything(x, y, smallRadius)
-        if mouseLargeDestroy.isSelected
-          then clickCommands.addLast: (e, _) =>
-            if e.canPerformInteractions
-              then e.eraseEverything(x, y, largeRadius)
-        if mousePutMonster.isSelected
-          then clickCommands.addLast: (e, _) =>
-            if e.canPerformInteractions
-              then e.placeMonster(x, y, compatibleMonster.get)
+        view.translate(e.getX, e.getY) match
+          case None => // clicked outside the field
+          case Some((x, y)) =>
+            // Interactive actions shall check whether they can be performed, because this may change on the fly
+            if mouseSmallFood.isSelected
+              then clickCommands.addLast: (e, s) =>
+                if e.canPerformInteractions
+                  then e.increaseFood(x, y, smallRadius, s.maxFood * 1.05)
+            if mouseLargeFood.isSelected
+              then clickCommands.addLast: (e, s) =>
+                if e.canPerformInteractions
+                  then e.increaseFood(x, y, largeRadius, s.maxFood * 1.05)
+            if mouseSmallDestroy.isSelected
+              then clickCommands.addLast: (e, _) =>
+                if e.canPerformInteractions
+                  then e.eraseEverything(x, y, smallRadius)
+            if mouseLargeDestroy.isSelected
+              then clickCommands.addLast: (e, _) =>
+                if e.canPerformInteractions
+                  then e.eraseEverything(x, y, largeRadius)
+            if mousePutMonster.isSelected
+              then clickCommands.addLast: (e, _) =>
+                if e.canPerformInteractions
+                  then e.placeMonster(x, y, compatibleMonster.get)
           
-        // Dumping the genome is an exception to that because it does not modify the state
-        if mouseDumpGenome.isSelected
-          then clickCommands.addLast: (e, _) =>
-            e.findAndDumpClosestIndividual(x, y, 21) match
-              case Some(ind) => println(ind.genome.mkString("IArray(", ", ", ")"))
-              case None => println("No bacteria nearby")
+            // Dumping the genome is an exception to that because it does not modify the state
+            if mouseDumpGenome.isSelected
+              then clickCommands.addLast: (e, _) =>
+                e.findAndDumpClosestIndividual(x, y, 21) match
+                  case Some(ind) => println(ind.genome.mkString("IArray(", ", ", ")"))
+                  case None => println("No bacteria nearby")
     
     view.addMouseListener(mouseClickHandler)
 

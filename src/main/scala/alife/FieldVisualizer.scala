@@ -4,39 +4,117 @@ import alife.FieldVisualizer.StateBuffers
 import alife.util.DelayGate
 import alife.util.Loops.*
 
-import java.awt.Graphics
+import java.awt.event.{MouseAdapter, MouseEvent, MouseWheelEvent}
+import java.awt.geom.{AffineTransform, Point2D}
+import java.awt.{Color, Graphics, Graphics2D}
 import java.awt.image.BufferedImage
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.JPanel
+import scala.util.chaining.scalaUtilChainingOps
 
-class FieldVisualizer(width: Int, height: Int, pixelScale: Int, delayGate: DelayGate) extends JPanel:
-  private final val widthInPixels = width * pixelScale
-  private final val heightInPixels = height * pixelScale
-  private final val pixels = Array.ofDim[Int](widthInPixels * heightInPixels)
-
-  private val image = BufferedImage(widthInPixels, heightInPixels, BufferedImage.TYPE_INT_ARGB)
+class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPanel:
+  private val (intermediateWidth, intermediateHeight, unscaled2intermediate) = if width < height
+    then (width.toDouble / height, 1.0, 1.0 / height)
+    else (1.0, height.toDouble / width, 1.0 / width)
+    
+  private val viewportTransform = AffineTransform()
+  private val unscaledToIntermediateTransform = AffineTransform
+    .getScaleInstance(unscaled2intermediate, unscaled2intermediate)
+    .tap(_.translate(-width / 2.0, -height / 2.0))
+  private val clickUntransform = AffineTransform()
+  
+  private val unscaledImage = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+  private var overallocatedScaledImage = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
   private var magentaLabel = -1
   private val buffers = StateBuffers(width, height)
   
   private val painter = new Runnable:
+    private val intermediateToPanelTransform = AffineTransform()
     override def run(): Unit =
       loopForever:
         delayGate.runOrWait:
-          buffers.forReadBuffer(_.upload(image, pixelScale, pixels, FieldVisualizer.this))
+          val compWidth = getWidth
+          val compHeight = getHeight
+          val minWidth = math.max(overallocatedScaledImage.getWidth, compWidth)
+          val minHeight = math.max(overallocatedScaledImage.getHeight, compHeight)
+          if overallocatedScaledImage.getWidth < minWidth || overallocatedScaledImage.getHeight < minHeight then
+            val newWidth = math.max(2 * overallocatedScaledImage.getWidth, compWidth)
+            val newHeight = math.max(2 * overallocatedScaledImage.getHeight, compHeight)
+            overallocatedScaledImage = BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_ARGB)
+            
+          setToIntermediateToPanelTransform(intermediateToPanelTransform)
+          intermediateToPanelTransform.concatenate(viewportTransform)
+          intermediateToPanelTransform.concatenate(unscaledToIntermediateTransform)
+          
+          buffers.forReadBuffer(_.upload(
+            unscaledImage, overallocatedScaledImage,
+            intermediateToPanelTransform, FieldVisualizer.this
+          ))
+
   private val thread = Thread(painter, "Field Visualizer Painter Thread")
   thread.setDaemon(true)
   thread.start()
   
+  private def setToIntermediateToPanelTransform(dest: AffineTransform): Unit =
+    val compWidth = getWidth
+    val compHeight = getHeight
+    val upscale = math.min(compWidth / intermediateWidth, compHeight / intermediateHeight)
+    dest.setToIdentity()
+    dest.translate(compWidth / 2.0, compHeight / 2.0)
+    dest.scale(upscale, upscale)
+  
+  private val viewportMover = new MouseAdapter():
+    private val myTransformSpace = AffineTransform()
+    private val myOldPoint, myNewPoint = Point2D.Double()
+    private var oldMouseX, oldMouseY = -1
+    private var beingDragged = false
+    
+    override def mousePressed(e: MouseEvent): Unit =
+      beingDragged = true
+      oldMouseX = e.getX
+      oldMouseY = e.getY
+    
+    override def mouseReleased(e: MouseEvent): Unit =
+      beingDragged = false
+      oldMouseX = -1
+      oldMouseY = -1
+    
+    override def mouseWheelMoved(e: MouseWheelEvent): Unit = super.mouseWheelMoved(e)
+    override def mouseDragged(e: MouseEvent): Unit =
+      if beingDragged then
+        if math.abs(oldMouseX - e.getX) + math.abs(oldMouseY - e.getY) > 2 then
+          setToIntermediateToPanelTransform(myTransformSpace)
+          myOldPoint.setLocation(oldMouseX, oldMouseY)
+          myTransformSpace.inverseTransform(myOldPoint, myOldPoint)
+          myNewPoint.setLocation(e.getX, e.getY)
+          myTransformSpace.inverseTransform(myNewPoint, myNewPoint)
+          viewportTransform.translate(myNewPoint.x - myOldPoint.x, myNewPoint.y - myOldPoint.y)
+          oldMouseX = e.getX
+          oldMouseY = e.getY
+          repaint()
+  
+  addMouseListener(viewportMover)
+  addMouseMotionListener(viewportMover)
+  addMouseWheelListener(viewportMover)
+  
   def setMagentaLabel(newMagentaLabel: Int): Unit = magentaLabel = newMagentaLabel
 
-  def translate(x: Int, y: Int): (Int, Int) = (x / pixelScale, y / pixelScale)
+  def translate(x: Int, y: Int): Option[(Int, Int)] =
+    setToIntermediateToPanelTransform(clickUntransform)
+    clickUntransform.concatenate(viewportTransform)
+    clickUntransform.concatenate(unscaledToIntermediateTransform)
+    val pt = Point2D.Double(x + 0.5, y + 0.5)
+    clickUntransform.inverseTransform(pt, pt)
+    if pt.x >= 0 && pt.x <= width && pt.y >= 0 && pt.y <= height then
+      Some(math.min(pt.x.toInt, width - 1), math.min(pt.y.toInt, height - 1))
+    else None
 
   def resetState(): Unit = buffers.reset()
   def fetchField(field: Field): Unit = buffers.forWriteBuffer(_.fetch(field, magentaLabel))
 
   override def paintComponent(g: Graphics): Unit =
     super.paintComponent(g)
-    image.synchronized(g.drawImage(image, 0, 0, this))
+    overallocatedScaledImage.synchronized(g.drawImage(overallocatedScaledImage, 0, 0, null))
 
 object FieldVisualizer:
   private class StateBuffer(w: Int, h: Int):
@@ -79,9 +157,7 @@ object FieldVisualizer:
           maxHealth = math.max(maxHealth, health)
           maxFood = math.max(maxFood, sq.food)
 
-    def upload(image: BufferedImage, pixelScale: Int, pixels: Array[Int], component: JPanel): Unit =
-      val widthInPixels = w * pixelScale
-      val heightInPixels = h * pixelScale
+    private def paintUnscaledImage(unscaledImage: BufferedImage): Unit =
       var idx = 0
       loopFromUntil(0, h): y =>
         loopFromUntil(0, w): x =>
@@ -92,12 +168,22 @@ object FieldVisualizer:
             val f = (visualConversion(dhfSequence(i3 + 2) / maxFood) * 255).toInt
             (h << 16) | (f << 8) | d | 0xff000000
           idx += 1
+          unscaledImage.setRGB(x, y, z)
 
-          loopFromUntil(0, pixelScale): dy =>
-            loopFromUntil(0, pixelScale): dx =>
-              pixels(pixelScale * x + dx + (pixelScale * y + dy) * widthInPixels) = z
-      
-      image.synchronized(image.setRGB(0, 0, widthInPixels, heightInPixels, pixels, 0, widthInPixels))
+    private def transform(unscaledImage: BufferedImage, overallocatedScaledImage: BufferedImage,
+                          transform: AffineTransform, compWidth: Int, compHeight: Int): Unit =
+      if overallocatedScaledImage.getWidth >= compWidth && overallocatedScaledImage.getHeight >= compHeight then
+        overallocatedScaledImage.synchronized:
+          val g = overallocatedScaledImage.createGraphics().create(0, 0, compWidth, compHeight).asInstanceOf[Graphics2D]
+          g.setColor(Color.BLACK)
+          g.fillRect(0, 0, compWidth, compHeight)
+          g.drawImage(unscaledImage, transform, null)
+          g.dispose()
+    
+    def upload(unscaledImage: BufferedImage, overallocatedScaledImage: BufferedImage,
+               tf: AffineTransform, component: JPanel): Unit =
+      paintUnscaledImage(unscaledImage)
+      transform(unscaledImage, overallocatedScaledImage, tf, component.getWidth, component.getHeight)
       component.repaint()
 
   private class StateBuffers(w: Int, h: Int):
