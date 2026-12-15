@@ -91,6 +91,7 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
       if beingDragged then
         if math.abs(oldMouseX - e.getX) + math.abs(oldMouseY - e.getY) > 2 then
           setToIntermediateToPanelTransform(myTransformSpace)
+          myTransformSpace.concatenate(viewportTransform)
           myOldPoint.setLocation(oldMouseX, oldMouseY)
           myTransformSpace.inverseTransform(myOldPoint, myOldPoint)
           myNewPoint.setLocation(e.getX, e.getY)
