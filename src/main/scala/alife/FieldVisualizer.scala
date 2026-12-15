@@ -27,13 +27,25 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
   private var overallocatedScaledImage = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
   private var magentaLabel = -1
   private val buffers = StateBuffers(width, height)
+  private val transformIsModified = AtomicBoolean(false)
   
   private val painter = new Runnable:
     private val intermediateToPanelTransform = AffineTransform()
+    private def transform(unscaledImage: BufferedImage, overallocatedScaledImage: BufferedImage,
+                          compWidth: Int, compHeight: Int): Unit =
+      if overallocatedScaledImage.getWidth >= compWidth && overallocatedScaledImage.getHeight >= compHeight then
+        overallocatedScaledImage.synchronized:
+          val g = overallocatedScaledImage.createGraphics().create(0, 0, compWidth, compHeight).asInstanceOf[Graphics2D]
+          g.setColor(Color.BLACK)
+          g.fillRect(0, 0, compWidth, compHeight)
+          g.drawImage(unscaledImage, intermediateToPanelTransform, null)
+          g.dispose()
+    
     override def run(): Unit =
       loopForever:
         delayGate.runOrWait:
-          buffers.forReadBuffer: buf =>
+          if buffers.paintUnscaledImageIfReady(unscaledImage) then transformIsModified.set(true)
+          if transformIsModified.getAndSet(false) then
             val compWidth = getWidth
             val compHeight = getHeight
             val minWidth = math.max(overallocatedScaledImage.getWidth, compWidth)
@@ -45,7 +57,8 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
             
             setToViewportToPanelTransform(intermediateToPanelTransform)
             intermediateToPanelTransform.concatenate(unscaledToIntermediateTransform)
-            buf.upload(unscaledImage, overallocatedScaledImage, intermediateToPanelTransform, FieldVisualizer.this)
+            transform(unscaledImage, overallocatedScaledImage, compWidth, compHeight)
+            repaint()
 
   private val thread = Thread(painter, "Field Visualizer Painter Thread")
   thread.setDaemon(true)
@@ -84,7 +97,7 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
       viewportTransform.translate(myOldPoint.x, myOldPoint.y)
       viewportTransform.scale(scale, scale)
       viewportTransform.translate(-myOldPoint.x, -myOldPoint.y)
-      repaint()
+      transformIsModified.set(true)
       
     override def mouseDragged(e: MouseEvent): Unit =
       if beingDragged then
@@ -97,7 +110,7 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
           viewportTransform.translate(myNewPoint.x - myOldPoint.x, myNewPoint.y - myOldPoint.y)
           oldMouseX = e.getX
           oldMouseY = e.getY
-          repaint()
+          transformIsModified.set(true)
   
   addMouseListener(viewportMover)
   addMouseMotionListener(viewportMover)
@@ -115,7 +128,7 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
     else None
 
   def resetState(): Unit = buffers.reset()
-  def fetchField(field: Field): Unit = buffers.forWriteBuffer(_.fetch(field, magentaLabel))
+  def fetchField(field: Field): Unit = buffers.fetch(field, magentaLabel)
 
   override def paintComponent(g: Graphics): Unit =
     super.paintComponent(g)
@@ -162,7 +175,7 @@ object FieldVisualizer:
           maxHealth = math.max(maxHealth, health)
           maxFood = math.max(maxFood, sq.food)
 
-    private def paintUnscaledImage(unscaledImage: BufferedImage): Unit =
+    def paintUnscaledImage(unscaledImage: BufferedImage): Unit =
       var idx = 0
       loopFromUntil(0, h): y =>
         loopFromUntil(0, w): x =>
@@ -175,22 +188,6 @@ object FieldVisualizer:
           idx += 1
           unscaledImage.setRGB(x, y, z)
 
-    private def transform(unscaledImage: BufferedImage, overallocatedScaledImage: BufferedImage,
-                          transform: AffineTransform, compWidth: Int, compHeight: Int): Unit =
-      if overallocatedScaledImage.getWidth >= compWidth && overallocatedScaledImage.getHeight >= compHeight then
-        overallocatedScaledImage.synchronized:
-          val g = overallocatedScaledImage.createGraphics().create(0, 0, compWidth, compHeight).asInstanceOf[Graphics2D]
-          g.setColor(Color.BLACK)
-          g.fillRect(0, 0, compWidth, compHeight)
-          g.drawImage(unscaledImage, transform, null)
-          g.dispose()
-    
-    def upload(unscaledImage: BufferedImage, overallocatedScaledImage: BufferedImage,
-               tf: AffineTransform, component: JPanel): Unit =
-      paintUnscaledImage(unscaledImage)
-      transform(unscaledImage, overallocatedScaledImage, tf, component.getWidth, component.getHeight)
-      component.repaint()
-
   private class StateBuffers(w: Int, h: Int):
     private var readBuffer, writeBuffer, doneBuffer = StateBuffer(w, h)
     private var anyChanges: Boolean = false
@@ -200,24 +197,27 @@ object FieldVisualizer:
       writeBuffer.reset()
       doneBuffer.reset()
     
-    private def waitForChangesAndPrepareReadBuffer(): Unit = synchronized:
-      while !anyChanges do wait()
-      anyChanges = false
-      val tmp = doneBuffer
-      doneBuffer = readBuffer
-      readBuffer = tmp
+    def paintUnscaledImageIfReady(unscaledImage: BufferedImage): Boolean =
+      if prepareReadBufferIfChanged() then
+        readBuffer.paintUnscaledImage(unscaledImage)
+        true
+      else false
+    
+    def fetch(field: Field, magentaLabel: Int): Unit =
+      writeBuffer.fetch(field, magentaLabel)
+      swapWriteBufferAndNotifyOfChanges()
+    
+    private def prepareReadBufferIfChanged(): Boolean = synchronized:
+      if anyChanges then
+        anyChanges = false
+        val tmp = doneBuffer
+        doneBuffer = readBuffer
+        readBuffer = tmp
+        true
+      else false
     
     private def swapWriteBufferAndNotifyOfChanges(): Unit = synchronized:
       val tmp = doneBuffer
       doneBuffer = writeBuffer
       writeBuffer = tmp
       anyChanges = true
-      notify()
-    
-    inline def forReadBuffer(inline body: StateBuffer => Unit): Unit =
-      waitForChangesAndPrepareReadBuffer()
-      body(readBuffer)
-    
-    inline def forWriteBuffer(inline body: StateBuffer => Unit): Unit =
-      body(writeBuffer)
-      swapWriteBufferAndNotifyOfChanges()
