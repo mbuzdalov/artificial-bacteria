@@ -79,7 +79,17 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
       oldMouseX = -1
       oldMouseY = -1
     
-    override def mouseWheelMoved(e: MouseWheelEvent): Unit = super.mouseWheelMoved(e)
+    override def mouseWheelMoved(e: MouseWheelEvent): Unit =
+      myOldPoint.setLocation(e.getX, e.getY)
+      setToIntermediateToPanelTransform(myTransformSpace)
+      myTransformSpace.concatenate(viewportTransform)
+      myTransformSpace.inverseTransform(myOldPoint, myOldPoint)
+      val scale = math.exp(-e.getPreciseWheelRotation * 0.01)
+      viewportTransform.translate(myOldPoint.x, myOldPoint.y)
+      viewportTransform.scale(scale, scale)
+      viewportTransform.translate(-myOldPoint.x, -myOldPoint.y)
+      repaint()
+      
     override def mouseDragged(e: MouseEvent): Unit =
       if beingDragged then
         if math.abs(oldMouseX - e.getX) + math.abs(oldMouseY - e.getY) > 2 then
