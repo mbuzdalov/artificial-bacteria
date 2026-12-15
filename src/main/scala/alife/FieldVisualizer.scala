@@ -43,8 +43,7 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
               val newHeight = math.max(2 * overallocatedScaledImage.getHeight, compHeight)
               overallocatedScaledImage = BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_ARGB)
             
-            setToIntermediateToPanelTransform(intermediateToPanelTransform)
-            intermediateToPanelTransform.concatenate(viewportTransform)
+            setToViewportToPanelTransform(intermediateToPanelTransform)
             intermediateToPanelTransform.concatenate(unscaledToIntermediateTransform)
             buf.upload(unscaledImage, overallocatedScaledImage, intermediateToPanelTransform, FieldVisualizer.this)
 
@@ -52,13 +51,14 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
   thread.setDaemon(true)
   thread.start()
   
-  private def setToIntermediateToPanelTransform(dest: AffineTransform): Unit =
+  private def setToViewportToPanelTransform(dest: AffineTransform): Unit =
     val compWidth = getWidth
     val compHeight = getHeight
     val upscale = math.min(compWidth / intermediateWidth, compHeight / intermediateHeight)
     dest.setToIdentity()
     dest.translate(compWidth / 2.0, compHeight / 2.0)
     dest.scale(upscale, upscale)
+    dest.concatenate(viewportTransform)
   
   private val viewportMover = new MouseAdapter():
     private val myTransformSpace = AffineTransform()
@@ -78,8 +78,7 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
     
     override def mouseWheelMoved(e: MouseWheelEvent): Unit =
       myOldPoint.setLocation(e.getX, e.getY)
-      setToIntermediateToPanelTransform(myTransformSpace)
-      myTransformSpace.concatenate(viewportTransform)
+      setToViewportToPanelTransform(myTransformSpace)
       myTransformSpace.inverseTransform(myOldPoint, myOldPoint)
       val scale = math.exp(-e.getPreciseWheelRotation * 0.01)
       viewportTransform.translate(myOldPoint.x, myOldPoint.y)
@@ -90,8 +89,7 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
     override def mouseDragged(e: MouseEvent): Unit =
       if beingDragged then
         if math.abs(oldMouseX - e.getX) + math.abs(oldMouseY - e.getY) > 2 then
-          setToIntermediateToPanelTransform(myTransformSpace)
-          myTransformSpace.concatenate(viewportTransform)
+          setToViewportToPanelTransform(myTransformSpace)
           myOldPoint.setLocation(oldMouseX, oldMouseY)
           myTransformSpace.inverseTransform(myOldPoint, myOldPoint)
           myNewPoint.setLocation(e.getX, e.getY)
@@ -108,8 +106,7 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
   def setMagentaLabel(newMagentaLabel: Int): Unit = magentaLabel = newMagentaLabel
 
   def translate(x: Int, y: Int): Option[(Int, Int)] =
-    setToIntermediateToPanelTransform(clickUntransform)
-    clickUntransform.concatenate(viewportTransform)
+    setToViewportToPanelTransform(clickUntransform)
     clickUntransform.concatenate(unscaledToIntermediateTransform)
     val pt = Point2D.Double(x + 0.5, y + 0.5)
     clickUntransform.inverseTransform(pt, pt)
