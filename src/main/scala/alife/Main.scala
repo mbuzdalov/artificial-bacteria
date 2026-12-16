@@ -7,7 +7,7 @@ import alife.util.Loops.*
 import alife.util.{DelayGate, SwingEx}
 
 import java.awt.*
-import java.awt.event.{ActionEvent, MouseAdapter, MouseEvent}
+import java.awt.event.{MouseAdapter, MouseEvent}
 import java.io.FileReader
 import java.nio.file.Paths
 import java.util.concurrent.LinkedBlockingDeque
@@ -155,7 +155,7 @@ object Main:
     rightPane.add(brush(fontSize, JLabel(msg.legendForBacteria, makeMonotoneIcon(fontSize, Color.RED), SwingConstants.LEADING)))
     rightPane.add(brush(fontSize, JLabel(msg.legendForFood, makeMonotoneIcon(fontSize, Color.GREEN), SwingConstants.LEADING)))
     rightPane.add(brush(fontSize, JLabel(msg.legendForJunk, makeMonotoneIcon(fontSize, Color.BLUE), SwingConstants.LEADING)))
-    rightPane.add(brush(fontSize, JLabel(msg.legendForSelection, makeMonotoneIcon(fontSize, Color.MAGENTA), SwingConstants.LEADING)))
+    rightPane.add(brush(fontSize, JLabel(msg.legendForMonsters, makeMonotoneIcon(fontSize, Color.MAGENTA), SwingConstants.LEADING)))
     rightPane.add(wellAlignedBox(textWidth, fontSize))
 
     val statTime = StatText(fontSize, msg.statsTimePassed)
@@ -239,47 +239,6 @@ object Main:
     rightPane.add(mousePutMonster)
     rightPane.add(wellAlignedBox(textWidth, fontSize))
 
-    var lastMagentaLabel = 0
-
-    val magentaNone = brush(fontSize, JToggleButton(new AbstractAction(msg.highlightNothing) {
-      override def actionPerformed(e: ActionEvent): Unit = view.setMagentaLabel(-2)
-    }))
-    val magentaMonster = brush(fontSize, JToggleButton(new AbstractAction(msg.highlightMonsters) {
-      override def actionPerformed(e: ActionEvent): Unit = view.setMagentaLabel(-1)
-    }))
-    val magentaLongestGenome = brush(fontSize, JToggleButton(new AbstractAction(msg.highlightLongest) {
-      override def actionPerformed(e: ActionEvent): Unit =
-        lastMagentaLabel += 1
-        view.setMagentaLabel(lastMagentaLabel)
-        clickCommands.addLast((e, _) => e.field.findAndMarkLongestGenome(lastMagentaLabel))
-    }))
-    val magentaMostProductive = brush(fontSize, JToggleButton(new AbstractAction(msg.highlightMaxChildren) {
-      override def actionPerformed(e: ActionEvent): Unit =
-        lastMagentaLabel += 1
-        view.setMagentaLabel(lastMagentaLabel)
-        clickCommands.addLast((e, _) => e.field.findAndMarkMostProductive(lastMagentaLabel))
-    }))
-    val magentaFastest = brush(fontSize, JToggleButton(new AbstractAction(msg.highlightFastest) {
-      override def actionPerformed(e: ActionEvent): Unit =
-        lastMagentaLabel += 1
-        view.setMagentaLabel(lastMagentaLabel)
-        clickCommands.addLast((e, _) => e.field.findAndMarkFastest(lastMagentaLabel))
-    }))
-
-    val magentaGroup = ButtonGroup()
-    magentaGroup.add(magentaNone)
-    magentaGroup.add(magentaMonster)
-    magentaGroup.add(magentaLongestGenome)
-    magentaGroup.add(magentaMostProductive)
-    magentaGroup.add(magentaFastest)
-    magentaMonster.setSelected(true)
-
-    rightPane.add(brush(fontSize, JLabel(msg.highlight)))
-    rightPane.add(magentaNone)
-    rightPane.add(magentaMonster)
-    rightPane.add(magentaLongestGenome)
-    rightPane.add(magentaMostProductive)
-    rightPane.add(magentaFastest)
     rightPane.add(Box.createVerticalGlue())
 
     val lowerButtonPane = JPanel()
@@ -328,9 +287,7 @@ object Main:
     val restarted = AtomicBoolean(false)
     restartButton.setBorder(BorderFactory.createEmptyBorder())
     restartButton.addActionListener: ev =>
-      lastMagentaLabel = 0
       mouseDoNothing.setSelected(true)
-      magentaMonster.setSelected(true)
       restarted.set(true)
       executePause(PausedState.Running)
 

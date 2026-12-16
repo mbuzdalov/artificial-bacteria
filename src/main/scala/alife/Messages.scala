@@ -7,7 +7,7 @@ trait Messages:
   def legendForBacteria: String
   def legendForFood: String
   def legendForJunk: String
-  def legendForSelection: String
+  def legendForMonsters: String
 
   def statsOverall: String
   def statsAverage: String
@@ -39,13 +39,6 @@ trait Messages:
   def mouseClickPrintGenome: String
   def mouseClickAddMonster: String
 
-  def highlight: String
-  def highlightNothing: String
-  def highlightMonsters: String
-  def highlightLongest: String
-  def highlightMaxChildren: String
-  def highlightFastest: String
-
 object Messages:
   def apply(lang: String): Messages = English
 
@@ -56,7 +49,7 @@ object Messages:
     override def legendForBacteria: String = "Bacteria"
     override def legendForFood: String = "Food"
     override def legendForJunk: String = "Junk"
-    override def legendForSelection: String = "Highlighted ones"
+    override def legendForMonsters: String = "Monsters"
     
     override def statsOverall: String = "General stats:"
     override def statsAverage: String = "Averages:"
@@ -88,10 +81,3 @@ object Messages:
     override def mouseClickNukeLarge: String = "Erase all (large radius)"
     override def mouseClickPrintGenome: String = "Print genome to console"
     override def mouseClickAddMonster: String = "Add a monster"
-    
-    override def highlight: String = "Who to highlight:"
-    override def highlightNothing: String = "Nobody"
-    override def highlightMonsters: String = "Monsters and their children"
-    override def highlightLongest: String = "The longest genome"
-    override def highlightMaxChildren: String = "Max number of children"
-    override def highlightFastest: String = "The fastest bacterium"
