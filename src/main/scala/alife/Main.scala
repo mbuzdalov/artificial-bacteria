@@ -8,7 +8,6 @@ import alife.util.{DelayGate, SwingEx}
 
 import java.awt.*
 import java.awt.event.{ActionEvent, MouseAdapter, MouseEvent}
-import java.awt.image.BufferedImage
 import java.io.FileReader
 import java.nio.file.Paths
 import java.util.concurrent.LinkedBlockingDeque
@@ -50,26 +49,47 @@ object Main:
     rv.setAlignmentX(Component.LEFT_ALIGNMENT)
     rv
 
-  private def makeMonotoneIcon(size: Int, color: Color): ImageIcon =
-    val image = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
-    val rgb = color.getRGB
-    loopFromUntil(0, size): y =>
-      loopFromUntil(0, size): x =>
-        image.setRGB(x, y, rgb)
-    ImageIcon(image)
+  private def makeMonotoneIcon(size: Int, color: Color): Icon = new Icon:
+    override def getIconWidth: Int = size
+    override def getIconHeight: Int = size
+    override def paintIcon(c: Component, g: Graphics, x: Int, y: Int): Unit =
+      g.setColor(color)
+      g.fillRect(x, y, size, size)
 
   private class StatText(fontSize: Int, prefix: String) extends JLabel:
     brush(fontSize, this)
     def setValue(suffix: String): Unit = setText(prefix + suffix)
 
-  private def createSoundEnabledIcon(size: Int) = ProceduralImages.createProceduralImage(size, size): g =>
-    ProceduralImages.drawSpeaker(g, size, Color.LIGHT_GRAY)
+  private def drawDarkGrayBorder(g: Graphics2D, size: Int): Unit =
+    g.setColor(Color.DARK_GRAY)
+    g.drawRect(0, 0, size - 1, size - 1)
   
-  private def createSoundDisabledIcon(size: Int) = ProceduralImages.createProceduralImage(size, size): g =>
-    ProceduralImages.drawSpeaker(g, size, Color.DARK_GRAY)
+  private def createSoundEnabledIcon(size: Int, bg: Color) = ProceduralImages.createIcon(size, size): g =>
+    ProceduralImages.drawSpeaker(g, size, bg, Color.LIGHT_GRAY)
+    drawDarkGrayBorder(g, size)
+  
+  private def createSoundDisabledIcon(size: Int) = ProceduralImages.createIcon(size, size): g =>
+    ProceduralImages.drawSpeaker(g, size, Color.BLACK, Color.DARK_GRAY)
     g.setColor(Color.LIGHT_GRAY)
     g.drawLine(0, size - 1, size - 1, 0)
-
+    drawDarkGrayBorder(g, size)
+  
+  private def createRestartIcon(size: Int, bg: Color) = ProceduralImages.createIcon(size, size): g =>
+    ProceduralImages.drawRefresh(g, size, bg, Color.RED.darker())
+    drawDarkGrayBorder(g, size)
+  
+  private def createPauseIcon(size: Int, bg: Color) = ProceduralImages.createIcon(size, size): g =>
+    ProceduralImages.drawPause(g, size, bg, Color.BLUE.darker())
+    drawDarkGrayBorder(g, size)
+  
+  private def createPlayIcon(size: Int, bg: Color) = ProceduralImages.createIcon(size, size): g =>
+    ProceduralImages.drawPlay(g, size, bg, Color.GREEN.darker())
+    drawDarkGrayBorder(g, size)
+  
+  private def createFinishedIcon(size: Int, bg: Color) = ProceduralImages.createIcon(size, size): g =>
+    ProceduralImages.drawStop(g, size, bg, Color.RED.darker(), Color.WHITE)
+    drawDarkGrayBorder(g, size)
+  
   @tailrec
   private def drainClickQueue(queue: LinkedBlockingDeque[(Simulation, StepStatistics) => Unit],
                               context: Simulation, stats: StepStatistics): Unit =
@@ -262,8 +282,21 @@ object Main:
     rightPane.add(magentaFastest)
     rightPane.add(Box.createVerticalGlue())
 
-    val pauseButton = JButton(msg.pause)
+    val lowerButtonPane = JPanel()
+    lowerButtonPane.setLayout(BoxLayout(lowerButtonPane, BoxLayout.LINE_AXIS))
+    lowerButtonPane.setAlignmentX(Component.LEFT_ALIGNMENT)
+    
+    val pauseIcon = createPauseIcon(64, Color.BLACK)
+    val pausePressedIcon = createPauseIcon(64, Color.DARK_GRAY)
+    val resumeIcon = createPlayIcon(64, Color.BLACK)
+    val resumePressedIcon = createPlayIcon(64, Color.DARK_GRAY)
+    val finishedIcon = createFinishedIcon(64, Color.BLACK)
+    val finishedPressedIcon = createFinishedIcon(64, Color.DARK_GRAY)
     val paused = AtomicBoolean(false)
+    val pauseButton = JButton()
+    pauseButton.setBorder(BorderFactory.createEmptyBorder())
+    pauseButton.setIcon(pauseIcon)
+    pauseButton.setPressedIcon(pausePressedIcon)
     
     enum PausedState:
       case Running, Paused, Finished
@@ -271,32 +304,29 @@ object Main:
     def executePause(newPaused: PausedState): Unit = newPaused match
       case PausedState.Running =>
         paused.set(false)
-        pauseButton.setText(msg.pause)
+        pauseButton.setIcon(pauseIcon)
+        pauseButton.setPressedIcon(pausePressedIcon)
         pauseButton.setEnabled(true)
       case PausedState.Paused =>
         paused.set(true)
-        pauseButton.setText(msg.resume)
+        pauseButton.setIcon(resumeIcon)
+        pauseButton.setPressedIcon(resumePressedIcon)
         pauseButton.setEnabled(true)
       case PausedState.Finished =>
         paused.set(true)
-        pauseButton.setText(msg.finished)
+        pauseButton.setIcon(finishedIcon)
+        pauseButton.setPressedIcon(finishedPressedIcon)
         pauseButton.setEnabled(false)
     
-    pauseButton.setBackground(Color.BLUE.darker().darker())
-    pauseButton.setForeground(Color.WHITE)
-    pauseButton.setFont(pauseButton.getFont.deriveFont(fontSize.toFloat * 2))
-    pauseButton.setAlignmentX(Component.LEFT_ALIGNMENT)
     pauseButton.addActionListener: ev =>
       executePause(if paused.get() then PausedState.Running else PausedState.Paused)
     
-    rightPane.add(pauseButton)
+    lowerButtonPane.add(pauseButton)
     
-    val restartButton = JButton(msg.restart)
+    val restartButton = JButton(createRestartIcon(64, Color.BLACK))
+    restartButton.setPressedIcon(createRestartIcon(64, Color.DARK_GRAY))
     val restarted = AtomicBoolean(false)
-    restartButton.setBackground(Color.RED.darker().darker())
-    restartButton.setForeground(Color.WHITE)
-    restartButton.setFont(restartButton.getFont.deriveFont(fontSize.toFloat * 2))
-    restartButton.setAlignmentX(Component.LEFT_ALIGNMENT)
+    restartButton.setBorder(BorderFactory.createEmptyBorder())
     restartButton.addActionListener: ev =>
       lastMagentaLabel = 0
       mouseDoNothing.setSelected(true)
@@ -304,13 +334,17 @@ object Main:
       restarted.set(true)
       executePause(PausedState.Running)
 
-    rightPane.add(restartButton)
+    lowerButtonPane.add(restartButton)
     
     val soundToggleButton = JRadioButton()
-    soundToggleButton.setIcon(ImageIcon(createSoundDisabledIcon(64)))
-    soundToggleButton.setSelectedIcon(ImageIcon(createSoundEnabledIcon(64)))
+    soundToggleButton.setIcon(createSoundDisabledIcon(64))
+    soundToggleButton.setSelectedIcon(createSoundEnabledIcon(64, Color.BLACK))
+    soundToggleButton.setPressedIcon(createSoundEnabledIcon(64, Color.DARK_GRAY))
+    soundToggleButton.setBorder(BorderFactory.createEmptyBorder())
     soundToggleButton.setSelected(false)
-    rightPane.add(soundToggleButton)
+    lowerButtonPane.add(soundToggleButton)
+
+    rightPane.add(lowerButtonPane)
     
     val mouseClickHandler = new MouseAdapter:
       override def mouseClicked(e: MouseEvent): Unit =

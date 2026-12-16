@@ -2,10 +2,6 @@ package alife
 
 trait Messages:
   def title: String
-  def pause: String
-  def resume: String
-  def finished: String
-  def restart: String
 
   def legend: String
   def legendForBacteria: String
@@ -55,10 +51,6 @@ object Messages:
 
   private object English extends Messages:
     override def title: String = "Artificial Bacteria"
-    override def pause: String = "PAUSE"
-    override def resume: String = "RESUME"
-    override def finished: String = "FINISHED"
-    override def restart: String = "BEGIN ANEW"
 
     override def legend: String = "Legend:"
     override def legendForBacteria: String = "Bacteria"
