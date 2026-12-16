@@ -68,6 +68,8 @@ class SoundWriterJob(synthesizer: SoundSynthesizer, initialConfig: SoundWriterJo
         dataLine.write(buffer, 0, buffer.length)
       else
         if dataLine != null then
+          // stop and destroy the existing data line
+          // we can only get there if we have detected changes, so we continue with getting and applying them immediately
           config = incomingConfig.getAndSet(null)
           assert(config != null)
           dataLine.stop()
