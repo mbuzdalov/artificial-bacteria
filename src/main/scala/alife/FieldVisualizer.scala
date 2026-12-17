@@ -4,7 +4,7 @@ import alife.FieldVisualizer.StateBuffers
 import alife.util.DelayGate
 import alife.util.Loops.*
 
-import java.awt.event.{ComponentAdapter, ComponentEvent, ComponentListener, MouseAdapter, MouseEvent, MouseWheelEvent}
+import java.awt.event.*
 import java.awt.geom.{AffineTransform, Point2D}
 import java.awt.image.BufferedImage
 import java.awt.{Color, Graphics, Graphics2D}
@@ -26,6 +26,7 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
   private val unscaledImage = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
   private var overallocatedScaledImage = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
   private var magentaLabel = -1
+  private var resetTrigger = 0
   private val buffers = StateBuffers(width, height)
   private val needsRendering = AtomicBoolean(false)
   
@@ -129,8 +130,8 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
       Some(math.min(pt.x.toInt, width - 1), math.min(pt.y.toInt, height - 1))
     else None
 
-  def resetState(): Unit = buffers.reset()
-  def fetchField(field: Field): Unit = buffers.fetch(field, magentaLabel)
+  def resetState(): Unit = resetTrigger += 1
+  def fetchField(field: Field): Unit = buffers.fetch(field, magentaLabel, resetTrigger)
 
   override def paintComponent(g: Graphics): Unit =
     super.paintComponent(g)
@@ -141,17 +142,16 @@ object FieldVisualizer:
     private var maxDebris, maxHealth, maxFood = 0.0
     private val dhfSequence = Array.ofDim[Double](w * h * 3)
     private val magSequence = Array.ofDim[Boolean](w * h)
-    private val resetFlag = AtomicBoolean(false)
+    private var resetTriggerVersion = -1
     
     private def visualConversion(a: Double): Double = math.log1p(a * (math.E - 1))
     
-    def reset(): Unit = resetFlag.set(true)
-    
-    def fetch(field: Field, magentaLabel: Int): Unit =
+    def fetch(field: Field, magentaLabel: Int, resetTrigger: Int): Unit =
       require(field.width == w)
       require(field.height == h)
 
-      if resetFlag.getAndSet(false) then
+      if resetTrigger != resetTriggerVersion then
+        resetTriggerVersion = resetTrigger
         maxDebris = 0.0
         maxHealth = 0.0
         maxFood = 0.0
@@ -194,19 +194,14 @@ object FieldVisualizer:
     private var readBuffer, writeBuffer, doneBuffer = StateBuffer(w, h)
     private var anyChanges: Boolean = false
     
-    def reset(): Unit = synchronized:
-      readBuffer.reset()
-      writeBuffer.reset()
-      doneBuffer.reset()
-    
     def paintUnscaledImageIfReady(unscaledImage: BufferedImage): Boolean =
       if prepareReadBufferIfChanged() then
         readBuffer.paintUnscaledImage(unscaledImage)
         true
       else false
     
-    def fetch(field: Field, magentaLabel: Int): Unit =
-      writeBuffer.fetch(field, magentaLabel)
+    def fetch(field: Field, magentaLabel: Int, resetTrigger: Int): Unit =
+      writeBuffer.fetch(field, magentaLabel, resetTrigger)
       swapWriteBufferAndNotifyOfChanges()
     
     private def prepareReadBufferIfChanged(): Boolean = synchronized:
