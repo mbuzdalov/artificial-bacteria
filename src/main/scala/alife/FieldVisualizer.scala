@@ -31,15 +31,13 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
   
   private val painter = new Runnable:
     private val intermediateToPanelTransform = AffineTransform()
-    private def transform(unscaledImage: BufferedImage, overallocatedScaledImage: BufferedImage,
-                          compWidth: Int, compHeight: Int): Unit =
-      if overallocatedScaledImage.getWidth >= compWidth && overallocatedScaledImage.getHeight >= compHeight then
-        overallocatedScaledImage.synchronized:
-          val g = overallocatedScaledImage.createGraphics().create(0, 0, compWidth, compHeight).asInstanceOf[Graphics2D]
-          g.setColor(Color.BLACK)
-          g.fillRect(0, 0, compWidth, compHeight)
-          g.drawImage(unscaledImage, intermediateToPanelTransform, null)
-          g.dispose()
+    private def transform(compWidth: Int, compHeight: Int): Unit =
+      overallocatedScaledImage.synchronized:
+        val g = overallocatedScaledImage.createGraphics().create(0, 0, compWidth, compHeight).asInstanceOf[Graphics2D]
+        g.setColor(Color.BLACK)
+        g.fillRect(0, 0, compWidth, compHeight)
+        g.drawImage(unscaledImage, intermediateToPanelTransform, null)
+        g.dispose()
     
     override def run(): Unit =
       loopForever:
@@ -57,7 +55,7 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
             
             setToViewportToPanelTransform(intermediateToPanelTransform)
             intermediateToPanelTransform.concatenate(unscaledToIntermediateTransform)
-            transform(unscaledImage, overallocatedScaledImage, compWidth, compHeight)
+            transform(compWidth, compHeight)
             repaint()
 
   private val thread = Thread(painter, "Field Visualizer Painter Thread")
