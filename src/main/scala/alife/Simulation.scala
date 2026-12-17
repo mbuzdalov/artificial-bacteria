@@ -1,10 +1,9 @@
 package alife
 
 import alife.persistence.{Persistor, PersistorFactory}
-import alife.util.PseudoStack
+import alife.util.{ChecksumSupport, PseudoStack}
 import alife.util.Loops.*
 
-import java.util.random.RandomGenerator.JumpableGenerator
 import java.util.random.{RandomGenerator, RandomGeneratorFactory}
 import scala.annotation.tailrec
 import scala.collection.mutable.ArrayBuffer
@@ -15,11 +14,16 @@ import scala.compiletime.uninitialized
  *
  * @param config the configuration to use by this simulation run.
  * @param field the current state of the field in the simulation.
- * @param baseRandom the jumpable random number generator to seed frame-local random generators.
+ * @param randomGeneratorFactory the factory for random number generators.
+ * @param baseSeed the string used as a base for iteration seeds.
  * @param persistor the (nullable) persistence engine used to cache action computation of individuals
  */
-class Simulation private (val config: Config, val field: Field, baseRandom: JumpableGenerator, persistor: Persistor | Null)
+class Simulation private (val config: Config, val field: Field,
+                          randomGeneratorFactory: RandomGeneratorFactory[RandomGenerator],
+                          baseSeed: String,
+                          persistor: Persistor | Null)
 extends AutoCloseable:
+  require(baseSeed != null, "Base seed should not be null")
   if persistor != null then
     require(config == persistor.config, "Configurations in the arguments do not match")
   
@@ -61,7 +65,7 @@ extends AutoCloseable:
   def deepCopy(): Simulation =
     checkNotClosed()
     checkOutsideIteration()
-    val result = new Simulation(config, field.deepCopy(), baseRandom.copy(), persistor)
+    val result = new Simulation(config, field.deepCopy(), randomGeneratorFactory, baseSeed, persistor)
     result.nIterationsPerformed = nIterationsPerformed
     result.nAliveBacteria = nAliveBacteria
     result.nBacteriaBornOverall = nBacteriaBornOverall
@@ -403,7 +407,9 @@ extends AutoCloseable:
   
   private inline def withIteration[T](index: Long)(inline body: => T): T =
     checkNotClosed()
-    currentFrameRandom = baseRandom.copyAndJump()
+    val frameSeed = s"$baseSeed#$index"
+    val seedBytes = ChecksumSupport.md5sum(frameSeed.getBytes).asByteArray
+    currentFrameRandom = randomGeneratorFactory.create(seedBytes)
     if persistor != null then persistor.startIteration()
     try
       isOutsideIterationProper = false
@@ -467,7 +473,8 @@ object Simulation:
     val result = new Simulation(
       config = config,
       field = Field(config.fieldWidth, config.fieldHeight),
-      baseRandom = RandomGeneratorFactory.of[JumpableGenerator](config.randomFactory).create(config.randomSeed.getBytes),
+      randomGeneratorFactory = RandomGeneratorFactory.of(config.randomFactory),
+      baseSeed = config.randomSeed,
       persistor = persistorFactory match
         case None => null
         case Some(f) => f.connect(config)
@@ -487,7 +494,8 @@ object Simulation:
     new Simulation(
       config = config,
       field = Field(config.fieldWidth, config.fieldHeight),
-      baseRandom = RandomGeneratorFactory.of[JumpableGenerator](config.randomFactory).create(config.randomSeed.getBytes), 
+      randomGeneratorFactory = RandomGeneratorFactory.of(config.randomFactory),
+      baseSeed = config.randomSeed,
       persistor = persistor
     )
 

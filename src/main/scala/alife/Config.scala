@@ -143,7 +143,7 @@ object Config:
       
       val seed = properties.getProperty("randomSeed")
       val randomFactory = properties.getProperty("randomFactory")
-      require(randomFactory != null, "Property 'randomFactory' not specified! This must name a jumpable random number generator factory. Use 'Xoshiro256PlusPlus' if unsure")
+      require(randomFactory != null, "Property 'randomFactory' not specified! This must name a random number generator factory. Use 'Xoshiro256PlusPlus' if unsure")
       
       val instructionSequenceSource = StringTokenizer(properties.getProperty("instructions"), " ,")
       val instructionSequence = IndexedSeq.fill(instructionSequenceSource.countTokens())(Instruction.factoryByName(instructionSequenceSource.nextToken())).sortBy(_.toString)
