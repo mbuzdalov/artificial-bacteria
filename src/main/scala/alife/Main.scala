@@ -1,8 +1,7 @@
 package alife
 
-import alife.ui.{PauseButton, ProceduralImages}
 import alife.persistence.{PersistorFactory, SingleSourcePersistor}
-import alife.sound.{DefaultSynthesizer, SoundWriterJob}
+import alife.ui.{PauseButton, ProceduralImages, SoundButton}
 import alife.util.Loops.*
 import alife.util.{DelayGate, SwingEx}
 
@@ -60,16 +59,6 @@ object Main:
     brush(fontSize, this)
     def setValue(suffix: String): Unit = setText(prefix + suffix)
 
-  private def createSoundEnabledIcon(size: Int, bg: Color) = ProceduralImages.createIcon(size, size): g =>
-    ProceduralImages.drawSpeaker(g, size, bg, Color.LIGHT_GRAY)
-    ProceduralImages.drawDarkGrayBorder(g, size)
-  
-  private def createSoundDisabledIcon(size: Int) = ProceduralImages.createIcon(size, size): g =>
-    ProceduralImages.drawSpeaker(g, size, Color.BLACK, Color.DARK_GRAY)
-    g.setColor(Color.LIGHT_GRAY)
-    g.drawLine(0, size - 1, size - 1, 0)
-    ProceduralImages.drawDarkGrayBorder(g, size)
-  
   private def createRestartIcon(size: Int, bg: Color) = ProceduralImages.createIcon(size, size): g =>
     ProceduralImages.drawRefresh(g, size, bg, Color.RED.darker())
     ProceduralImages.drawDarkGrayBorder(g, size)
@@ -225,13 +214,9 @@ object Main:
 
     rightPane.add(Box.createVerticalGlue())
 
-    val lowerButtonPane = JPanel()
-    lowerButtonPane.setLayout(BoxLayout(lowerButtonPane, BoxLayout.LINE_AXIS))
-    lowerButtonPane.setAlignmentX(Component.LEFT_ALIGNMENT)
-    
     val pauseButton = PauseButton(64, PauseButton.State.Running)
-    lowerButtonPane.add(pauseButton)
-    
+    val soundController = SoundButton(64, false)
+
     val restartButton = JButton(createRestartIcon(64, Color.BLACK))
     restartButton.setPressedIcon(createRestartIcon(64, Color.DARK_GRAY))
     val restarted = AtomicBoolean(false)
@@ -240,16 +225,13 @@ object Main:
       mouseDoNothing.setSelected(true)
       restarted.set(true)
       pauseButton.setState(PauseButton.State.Running)
-
-    lowerButtonPane.add(restartButton)
     
-    val soundToggleButton = JRadioButton()
-    soundToggleButton.setIcon(createSoundDisabledIcon(64))
-    soundToggleButton.setSelectedIcon(createSoundEnabledIcon(64, Color.BLACK))
-    soundToggleButton.setPressedIcon(createSoundEnabledIcon(64, Color.DARK_GRAY))
-    soundToggleButton.setBorder(BorderFactory.createEmptyBorder())
-    soundToggleButton.setSelected(false)
-    lowerButtonPane.add(soundToggleButton)
+    val lowerButtonPane = JPanel()
+    lowerButtonPane.setLayout(BoxLayout(lowerButtonPane, BoxLayout.LINE_AXIS))
+    lowerButtonPane.setAlignmentX(Component.LEFT_ALIGNMENT)
+    lowerButtonPane.add(pauseButton)
+    lowerButtonPane.add(restartButton)
+    lowerButtonPane.add(soundController)
 
     rightPane.add(lowerButtonPane)
     
@@ -298,14 +280,6 @@ object Main:
     window.setUndecorated(true)
     window.setVisible(true)
 
-    val soundWriter = SoundWriterJob(DefaultSynthesizer, SoundWriterJob.Config(false, soundFrequency, soundBufferSize))
-    val soundThread = Thread(soundWriter, "Sound thread")
-    soundThread.start()
-    soundToggleButton.addActionListener: ev =>
-      val oldConfig = soundWriter.getConfig
-      val newConfig = oldConfig.copy(enabled = soundToggleButton.isSelected)
-      soundWriter.setConfig(newConfig)
-
     fieldDelayGate.reset()
     labelDelayGate.reset()
     simulationDelayGate.reset()
@@ -325,8 +299,8 @@ object Main:
     @tailrec
     def work(sim: Simulation): Unit = if !window.isVisible then
       sim.close()
-      soundWriter.clearField()
-      soundWriter.close()
+      soundController.clearField()
+      soundController.shutdownSound()
     else if restarted.getAndSet(false) then
       sim.close()
       view.resetState()
@@ -336,7 +310,7 @@ object Main:
       waitUntilUnpausedOrDead()
       work(sim) // will get closed and replaced in either of the two top cases
     else
-      soundWriter.setField(sim.field)
+      soundController.setField(sim.field)
       
       val stepStats = simulationDelayGate.runOrWait(sim.simulationStep())
 
