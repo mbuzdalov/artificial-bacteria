@@ -27,7 +27,6 @@ trait Messages:
   def statsNumChildren: String
   def statsDistanceTravelled: String
   def statsSpeed: String
-  def statsVisualizationFPS: String
   def statsSimulationFPS: String
 
   def mouseClick: String
@@ -64,7 +63,6 @@ object Messages:
     override def statsGenomeLength: String = "Genome length: "
     override def statsFood: String = "Amount of food: "
     override def statsSimulationFPS: String = "Steps per second: "
-    override def statsVisualizationFPS: String = "UI updates per second: "
     override def statsNecessaryInstructions: String = "Necessary instructions: "
     override def statsNecessaryInstructionRatio: String = "Necessary instr ratio: "
     

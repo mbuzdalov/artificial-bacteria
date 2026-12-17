@@ -133,7 +133,6 @@ object Main:
 
     val statTime = StatText(fontSize, msg.statsTimePassed)
     val statSimFPS = StatText(fontSize, msg.statsSimulationFPS)
-    val statVisFPS = StatText(fontSize, msg.statsVisualizationFPS)
     val statNBacteria = StatText(fontSize, msg.statsCountAlive)
     val statNMonsters = StatText(fontSize, msg.statsCountMonsters)
     val statSumEnergy = StatText(fontSize, msg.statsFood)
@@ -141,7 +140,6 @@ object Main:
     rightPane.add(brush(fontSize, JLabel(msg.statsOverall)))
     rightPane.add(statTime)
     rightPane.add(statSimFPS)
-    rightPane.add(statVisFPS)
     rightPane.add(statNBacteria)
     rightPane.add(statNMonsters)
     rightPane.add(statSumEnergy)
@@ -322,7 +320,6 @@ object Main:
       mousePutMonster.setEnabled(sim.canPerformInteractions)
       
       val effectiveFPS = 1.0 / simulationDelayGate.lastExecutionFinishDelta
-      val visualFPS = 1.0 / fieldDelayGate.lastExecutionFinishDelta
       view.fetchField(sim.field)
       
       drainClickQueue(clickCommands, sim, stepStats)
@@ -332,7 +329,6 @@ object Main:
           
           statTime.setValue(stepStats.iteration.toString)
           statSimFPS.setValue(displayDouble(effectiveFPS))
-          statVisFPS.setValue(displayDouble(visualFPS))
           statNBacteria.setValue(stepStats.numberOfBacteria.toString)
           statMaxGenome.setValue(stepStats.maxGenomeSize.toString)
   
