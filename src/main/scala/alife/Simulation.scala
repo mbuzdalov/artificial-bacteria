@@ -381,8 +381,9 @@ extends AutoCloseable:
           maxChildren = math.max(maxChildren, ind.numberOfChildren)
           maxDistance = math.max(maxDistance, ind.travelDistance)
           maxSpeed = math.max(maxSpeed, ind.averageSpeed)
-          sumNecessaryInstructions += ind.necessaryInstructions(config)
-          sumNecessaryInstructionRates += ind.necessaryInstructions(config).toDouble / ind.genome.size
+          val necessaryInstructions = ind.necessaryInstructions(config)
+          sumNecessaryInstructions += necessaryInstructions
+          sumNecessaryInstructionRates += necessaryInstructions.toDouble / ind.genome.size
     
     assert(nBacteriaBornOverall - nBacteriaDeadOverall == nAliveBacteria)
     
