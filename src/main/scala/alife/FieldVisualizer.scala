@@ -4,7 +4,7 @@ import alife.FieldVisualizer.StateBuffers
 import alife.util.DelayGate
 import alife.util.Loops.*
 
-import java.awt.event.{MouseAdapter, MouseEvent, MouseWheelEvent}
+import java.awt.event.{ComponentAdapter, ComponentEvent, ComponentListener, MouseAdapter, MouseEvent, MouseWheelEvent}
 import java.awt.geom.{AffineTransform, Point2D}
 import java.awt.image.BufferedImage
 import java.awt.{Color, Graphics, Graphics2D}
@@ -27,7 +27,7 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
   private var overallocatedScaledImage = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
   private var magentaLabel = -1
   private val buffers = StateBuffers(width, height)
-  private val transformIsModified = AtomicBoolean(false)
+  private val needsRendering = AtomicBoolean(false)
   
   private val painter = new Runnable:
     private val intermediateToPanelTransform = AffineTransform()
@@ -42,8 +42,8 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
     override def run(): Unit =
       loopForever:
         delayGate.runOrWait:
-          if buffers.paintUnscaledImageIfReady(unscaledImage) then transformIsModified.set(true)
-          if transformIsModified.getAndSet(false) then
+          if buffers.paintUnscaledImageIfReady(unscaledImage) then needsRendering.set(true)
+          if needsRendering.getAndSet(false) then
             val compWidth = getWidth
             val compHeight = getHeight
             val minWidth = math.max(overallocatedScaledImage.getWidth, compWidth)
@@ -95,7 +95,7 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
       viewportTransform.translate(myOldPoint.x, myOldPoint.y)
       viewportTransform.scale(scale, scale)
       viewportTransform.translate(-myOldPoint.x, -myOldPoint.y)
-      transformIsModified.set(true)
+      needsRendering.set(true)
       
     override def mouseDragged(e: MouseEvent): Unit =
       if beingDragged then
@@ -108,11 +108,15 @@ class FieldVisualizer(width: Int, height: Int, delayGate: DelayGate) extends JPa
           viewportTransform.translate(myNewPoint.x - myOldPoint.x, myNewPoint.y - myOldPoint.y)
           oldMouseX = e.getX
           oldMouseY = e.getY
-          transformIsModified.set(true)
+          needsRendering.set(true)
   
   addMouseListener(viewportMover)
   addMouseMotionListener(viewportMover)
   addMouseWheelListener(viewportMover)
+  
+  addComponentListener(new ComponentAdapter {
+    override def componentResized(e: ComponentEvent): Unit = needsRendering.set(true)
+  })
   
   def setMagentaLabel(newMagentaLabel: Int): Unit = magentaLabel = newMagentaLabel
 
