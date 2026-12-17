@@ -32,7 +32,6 @@ extends AutoCloseable:
   private val sineCache = Array.ofDim[Double](field.width) /* "volatile", do not copy */
   private val genealogyListeners = ArrayBuffer[Simulation.GenealogyListener]()
   private var nIterationsPerformed = 0L
-  private var nAliveBacteria = 0
   private var nBacteriaBornOverall = 0L
   private var nBacteriaDeadOverall = 0L
   private var isClosed = false
@@ -67,7 +66,6 @@ extends AutoCloseable:
     checkOutsideIteration()
     val result = new Simulation(config, field.deepCopy(), randomGeneratorFactory, baseSeed, persistor)
     result.nIterationsPerformed = nIterationsPerformed
-    result.nAliveBacteria = nAliveBacteria
     result.nBacteriaBornOverall = nBacteriaBornOverall
     result.nBacteriaDeadOverall = nBacteriaDeadOverall
     result.isClosed = isClosed
@@ -362,7 +360,7 @@ extends AutoCloseable:
     var sumNecessaryInstructions = 0
     var sumNecessaryInstructionRates = 0.0
 
-    nAliveBacteria = 0
+    var nAliveBacteria = 0
     
     loopFromUntil(0, field.height): y =>
       loopFromUntil(0, field.width): x =>
@@ -432,7 +430,6 @@ extends AutoCloseable:
           val genome = IArray.tabulate(config.initialGenomeLength)(i => randomInstruction(i))
           val individual = createBacterium(genome, 0, config.initialHealth, currentFrameRandom.nextInt(4), null)
           cell.setIndividual(individual)
-          nAliveBacteria += 1
   
   /**
    * Performs a single simulation step and returns the statistics computed after performing the step.
@@ -449,7 +446,8 @@ extends AutoCloseable:
    * Returns whether simulation can continue.
    * @return whether simulation can continue.
    */
-  def canContinue: Boolean = nAliveBacteria > 0 && (persistor == null || persistor.isWritable || persistor.hasMoreIterations)
+  def canContinue: Boolean = nBacteriaBornOverall > nBacteriaDeadOverall
+    && (persistor == null || persistor.isWritable || persistor.hasMoreIterations)
   
   /**
    * Closes this simulation and releases all associated resources.
