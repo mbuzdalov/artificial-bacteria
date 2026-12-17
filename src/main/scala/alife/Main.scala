@@ -1,6 +1,6 @@
 package alife
 
-import alife.art.ProceduralImages
+import alife.ui.{PauseButton, ProceduralImages}
 import alife.persistence.{PersistorFactory, SingleSourcePersistor}
 import alife.sound.{DefaultSynthesizer, SoundWriterJob}
 import alife.util.Loops.*
@@ -60,35 +60,19 @@ object Main:
     brush(fontSize, this)
     def setValue(suffix: String): Unit = setText(prefix + suffix)
 
-  private def drawDarkGrayBorder(g: Graphics2D, size: Int): Unit =
-    g.setColor(Color.DARK_GRAY)
-    g.drawRect(0, 0, size - 1, size - 1)
-  
   private def createSoundEnabledIcon(size: Int, bg: Color) = ProceduralImages.createIcon(size, size): g =>
     ProceduralImages.drawSpeaker(g, size, bg, Color.LIGHT_GRAY)
-    drawDarkGrayBorder(g, size)
+    ProceduralImages.drawDarkGrayBorder(g, size)
   
   private def createSoundDisabledIcon(size: Int) = ProceduralImages.createIcon(size, size): g =>
     ProceduralImages.drawSpeaker(g, size, Color.BLACK, Color.DARK_GRAY)
     g.setColor(Color.LIGHT_GRAY)
     g.drawLine(0, size - 1, size - 1, 0)
-    drawDarkGrayBorder(g, size)
+    ProceduralImages.drawDarkGrayBorder(g, size)
   
   private def createRestartIcon(size: Int, bg: Color) = ProceduralImages.createIcon(size, size): g =>
     ProceduralImages.drawRefresh(g, size, bg, Color.RED.darker())
-    drawDarkGrayBorder(g, size)
-  
-  private def createPauseIcon(size: Int, bg: Color) = ProceduralImages.createIcon(size, size): g =>
-    ProceduralImages.drawPause(g, size, bg, Color.BLUE.darker())
-    drawDarkGrayBorder(g, size)
-  
-  private def createPlayIcon(size: Int, bg: Color) = ProceduralImages.createIcon(size, size): g =>
-    ProceduralImages.drawPlay(g, size, bg, Color.GREEN.darker())
-    drawDarkGrayBorder(g, size)
-  
-  private def createFinishedIcon(size: Int, bg: Color) = ProceduralImages.createIcon(size, size): g =>
-    ProceduralImages.drawStop(g, size, bg, Color.RED.darker(), Color.WHITE)
-    drawDarkGrayBorder(g, size)
+    ProceduralImages.drawDarkGrayBorder(g, size)
   
   @tailrec
   private def drainClickQueue(queue: LinkedBlockingDeque[(Simulation, StepStatistics) => Unit],
@@ -245,41 +229,7 @@ object Main:
     lowerButtonPane.setLayout(BoxLayout(lowerButtonPane, BoxLayout.LINE_AXIS))
     lowerButtonPane.setAlignmentX(Component.LEFT_ALIGNMENT)
     
-    val pauseIcon = createPauseIcon(64, Color.BLACK)
-    val pausePressedIcon = createPauseIcon(64, Color.DARK_GRAY)
-    val resumeIcon = createPlayIcon(64, Color.BLACK)
-    val resumePressedIcon = createPlayIcon(64, Color.DARK_GRAY)
-    val finishedIcon = createFinishedIcon(64, Color.BLACK)
-    val finishedPressedIcon = createFinishedIcon(64, Color.DARK_GRAY)
-    val paused = AtomicBoolean(false)
-    val pauseButton = JButton()
-    pauseButton.setBorder(BorderFactory.createEmptyBorder())
-    pauseButton.setIcon(pauseIcon)
-    pauseButton.setPressedIcon(pausePressedIcon)
-    
-    enum PausedState:
-      case Running, Paused, Finished
-    
-    def executePause(newPaused: PausedState): Unit = newPaused match
-      case PausedState.Running =>
-        paused.set(false)
-        pauseButton.setIcon(pauseIcon)
-        pauseButton.setPressedIcon(pausePressedIcon)
-        pauseButton.setEnabled(true)
-      case PausedState.Paused =>
-        paused.set(true)
-        pauseButton.setIcon(resumeIcon)
-        pauseButton.setPressedIcon(resumePressedIcon)
-        pauseButton.setEnabled(true)
-      case PausedState.Finished =>
-        paused.set(true)
-        pauseButton.setIcon(finishedIcon)
-        pauseButton.setPressedIcon(finishedPressedIcon)
-        pauseButton.setEnabled(false)
-    
-    pauseButton.addActionListener: ev =>
-      executePause(if paused.get() then PausedState.Running else PausedState.Paused)
-    
+    val pauseButton = PauseButton(64, PauseButton.State.Running)
     lowerButtonPane.add(pauseButton)
     
     val restartButton = JButton(createRestartIcon(64, Color.BLACK))
@@ -289,7 +239,7 @@ object Main:
     restartButton.addActionListener: ev =>
       mouseDoNothing.setSelected(true)
       restarted.set(true)
-      executePause(PausedState.Running)
+      pauseButton.setState(PauseButton.State.Running)
 
     lowerButtonPane.add(restartButton)
     
@@ -364,7 +314,7 @@ object Main:
     labelDelayGate.setDelay(1e-2) // same
     
     inline def waitUntilUnpausedOrDead(): Unit =
-      while paused.get() && window.isVisible do Thread.sleep(100)
+      while pauseButton.isPaused && window.isVisible do Thread.sleep(100)
       fieldDelayGate.reset()
       labelDelayGate.reset()
       simulationDelayGate.reset()
@@ -382,7 +332,7 @@ object Main:
       view.resetState()
       work(newSimulation())
     else if !sim.canContinue then
-      executePause(PausedState.Finished)
+      pauseButton.setState(PauseButton.State.Finished)
       waitUntilUnpausedOrDead()
       work(sim) // will get closed and replaced in either of the two top cases
     else
@@ -427,12 +377,13 @@ object Main:
           statMaxDistance.setValue(stepStats.maxTravelDistance.toString)
           statMaxLifeSpan.setValue(stepStats.maxLife.toString)
       
+      // auto pause support
+      // invokeAndWait is used here so that the condition that follows gets triggered
       if autoPause > 0 && stepStats.iteration % autoPause == 0 then
         SwingEx.invokeAndWait:
-          executePause(PausedState.Paused)
+          pauseButton.setState(PauseButton.State.Paused)
       
-      if paused.get() then waitUntilUnpausedOrDead()
-
+      if pauseButton.isPaused then waitUntilUnpausedOrDead()
       work(sim)
     end work
     

@@ -19,4 +19,12 @@ object SwingEx:
    */
   inline def invokeAndWait(inline body: => Any): Unit =
     SwingUtilities.invokeAndWait(() => body)
-    
+  
+  /**
+   * Invokes the given `body` in the Swing thread: either immediately, if the caller is on the Swing thread, or later.
+   * @param body the body to invoke.
+   */
+  def invokeInSwingOrLater(body: => Any): Unit = 
+    if SwingUtilities.isEventDispatchThread 
+    then body 
+    else invokeLater(body)

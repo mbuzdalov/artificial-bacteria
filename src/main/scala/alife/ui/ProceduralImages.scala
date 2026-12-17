@@ -1,4 +1,4 @@
-package alife.art
+package alife.ui
 
 import java.awt.geom.{Ellipse2D, Path2D, Rectangle2D}
 import java.awt.{Color, Component, Graphics, Graphics2D, RenderingHints}
@@ -25,6 +25,10 @@ object ProceduralImages:
       g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
       painter(g2)
       g2.dispose()
+  
+  def drawDarkGrayBorder(g: Graphics2D, size: Int): Unit =
+    g.setColor(Color.DARK_GRAY)
+    g.drawRect(0, 0, size - 1, size - 1)
   
   def drawSpeaker(g: Graphics2D, size: Int, background: Color, foreground: Color): Unit =
     g.setColor(background)
