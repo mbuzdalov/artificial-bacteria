@@ -285,8 +285,13 @@ object Main:
     fieldDelayGate.setDelay(1e-2) // somewhat of a failsafe: the actual FPS on a commodity display cannot be 1000
     labelDelayGate.setDelay(1e-2) // same
     
-    inline def waitUntilUnpausedOrDead(): Unit =
-      while pauseButton.isPaused && window.isVisible do Thread.sleep(100)
+    inline def waitUntilUnpausedOrDead(sim: Simulation, stats: StepStatistics): Unit =
+      while pauseButton.isPaused && window.isVisible do
+        // there can still be clicks!
+        if sim != null && stats != null && clickCommands.size() > 0 then
+          drainClickQueue(clickCommands, sim, stats)
+          view.fetchField(sim.field)
+        Thread.sleep(100)
       fieldDelayGate.reset()
       labelDelayGate.reset()
       simulationDelayGate.reset()
@@ -305,7 +310,7 @@ object Main:
       work(newSimulation())
     else if !sim.canContinue then
       pauseButton.setState(PauseButton.State.Finished)
-      waitUntilUnpausedOrDead()
+      waitUntilUnpausedOrDead(null, null)
       work(sim) // will get closed and replaced in either of the two top cases
     else
       soundController.setField(sim.field)
@@ -353,7 +358,7 @@ object Main:
         SwingEx.invokeAndWait:
           pauseButton.setState(PauseButton.State.Paused)
       
-      if pauseButton.isPaused then waitUntilUnpausedOrDead()
+      if pauseButton.isPaused then waitUntilUnpausedOrDead(sim, stepStats)
       work(sim)
     end work
     
