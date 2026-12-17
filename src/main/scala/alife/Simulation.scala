@@ -84,7 +84,7 @@ extends AutoCloseable:
    * @param label the label (used for UI coloring).
    * @param health the initial health.
    * @param direction the initial direction.
-   * @param parent the parent of this bacterium (may be null).
+   * @param parent the parent of this bacterium (can be null).
    * @return the new bacterium.
    */
   def createBacterium(genome: IArray[Instruction], label: Int, health: Double, direction: Int, parent: Individual): Individual =
