@@ -8,7 +8,7 @@ import java.util.random.RandomGenerator
 import java.util.{Properties, StringTokenizer}
 
 case class Config(fieldWidth: Int, fieldHeight: Int,
-                  randomSeed: Long, randomFactory: String,
+                  randomSeed: String | Null, randomFactory: String,
                   initialGenomeLength: Int, initialBacteriaProbability: Double, initialHealth: Double,
                   rotationCost: Double, moveCost: Double, eatCost: Double, forkCost: Double,
                   debrisDegradation: Double, debrisToFood: Double, debrisFromActions: Double,
@@ -61,16 +61,16 @@ case class Config(fieldWidth: Int, fieldHeight: Int,
    * @return the copy of this config with a non-zero random seed.
    */
   def withFixedSeed: Config =
-    if randomSeed != 0
+    if randomSeed != null
     then this
-    else copy(randomSeed = System.nanoTime())
+    else copy(randomSeed = s"nanoTime:${System.nanoTime()}")
   
   /**
    * The checksum of the config. This is computed using the MD5sum algorithm.
    * This is not intended to be cryptographically secure, we just protect against accidental mismatches.
    */
   lazy val checksum: String =
-    require(randomSeed != 0, "Checksums make no sense for prototype configurations (with random seed == 0)")
+    require(randomSeed != null, "Checksums make no sense for prototype configurations (with random seed == null)")
     ChecksumSupport.md5sum(textRepresentation).asString
   
   /**
@@ -78,7 +78,7 @@ case class Config(fieldWidth: Int, fieldHeight: Int,
    * @return the canonical byte array representation.
    */
   def toByteArray: Array[Byte] =
-    require(randomSeed != 0, "Exporting to Array[Byte] makes no sense for prototype configurations (with random seed == 0)")
+    require(randomSeed != null, "Exporting to Array[Byte] makes no sense for prototype configurations (with random seed == null)")
     val checkSumComponent = s"lifeConfigChecksum = $checksum\n".getBytes
     val result = Array.ofDim[Byte](textRepresentation.length + checkSumComponent.length)
     System.arraycopy(textRepresentation, 0, result, 0, textRepresentation.length)
@@ -141,7 +141,7 @@ object Config:
       if actionSequence.distinct.size != actionSequence.size then
         throw IllegalArgumentException("Repeated elements in 'actionSequence'")
       
-      val seed = properties.getProperty("randomSeed", "0").toLong
+      val seed = properties.getProperty("randomSeed")
       val randomFactory = properties.getProperty("randomFactory")
       require(randomFactory != null, "Property 'randomFactory' not specified! This must name a jumpable random number generator factory. Use 'Xoshiro256PlusPlus' if unsure")
       

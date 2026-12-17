@@ -467,16 +467,16 @@ object Simulation:
     val result = new Simulation(
       config = config,
       field = Field(config.fieldWidth, config.fieldHeight),
-      baseRandom = RandomGeneratorFactory.of[JumpableGenerator](config.randomFactory).create(config.randomSeed),
+      baseRandom = RandomGeneratorFactory.of[JumpableGenerator](config.randomFactory).create(config.randomSeed.getBytes),
       persistor = persistorFactory match
         case None => null
         case Some(f) => f.connect(config)
     )
 
     println(s"Runtime context created with random factory '${config.randomFactory}' and ${
-      if protoConfig.randomSeed == 0
-      then s"NEW time-based seed ${config.randomSeed}"
-      else s"fixed seed ${config.randomSeed}"
+      if protoConfig.randomSeed == null
+      then s"NEW time-based seed '${config.randomSeed}'"
+      else s"fixed seed '${config.randomSeed}'"
     }")
     
     result
@@ -487,7 +487,7 @@ object Simulation:
     new Simulation(
       config = config,
       field = Field(config.fieldWidth, config.fieldHeight),
-      baseRandom = RandomGeneratorFactory.of[JumpableGenerator](config.randomFactory).create(config.randomSeed), 
+      baseRandom = RandomGeneratorFactory.of[JumpableGenerator](config.randomFactory).create(config.randomSeed.getBytes), 
       persistor = persistor
     )
 

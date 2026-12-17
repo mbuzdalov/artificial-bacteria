@@ -15,7 +15,7 @@ class ConfigParsingTests extends AnyFlatSpec with should.Matchers:
   private val referenceV1Config = Config(
     fieldWidth = 239,
     fieldHeight = 42,
-    randomSeed = 8234923843245L,
+    randomSeed = "Test Seed",
     randomFactory = "Xoshiro256PlusPlus",
     initialGenomeLength = 10,
     initialBacteriaProbability = 0.1,
@@ -48,7 +48,7 @@ class ConfigParsingTests extends AnyFlatSpec with should.Matchers:
     """lifeConfigVersion = 1
       |fieldWidth = 239
       |fieldHeight = 42
-      |randomSeed = 8234923843245
+      |randomSeed = Test Seed
       |randomFactory = Xoshiro256PlusPlus
       |initialGenomeLength = 10
       |initialBacteriaProbability = 0.1
