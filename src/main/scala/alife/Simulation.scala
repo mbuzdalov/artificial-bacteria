@@ -36,8 +36,18 @@ extends AutoCloseable:
   private var nBacteriaDeadOverall = 0L
   private var isClosed = false
   private var isOutsideIterationProper = true
+  private val lastActionCount = Array.ofDim[Int](config.actions.length)
   
   initialize()
+  
+  /**
+   * Fills the specified array with the summary of the number of actions performed during the last iteration.
+   * The array needs to have the same length as the number of actions (which can be obtained from `config`).
+   * @param destination the array to be filled.
+   */
+  def fillLastActionCount(destination: Array[Int]): Unit =
+    require(destination.length == lastActionCount.length, "Argument's length is not the same as the number of actions")
+    System.arraycopy(lastActionCount, 0, destination, 0, lastActionCount.length)
   
   /**
    * Adds the specified listener to watch for genealogy events.
@@ -227,9 +237,9 @@ extends AutoCloseable:
    * and performs actions decided by the individuals found.
    * @return the array containing the numbers of actions performed for all configured actions.
    */
-  private def performActionsOnIndividuals(): Array[Int] =
+  private def performActionsOnIndividuals(): Unit =
     val actions = config.actions
-    val actionCount = Array.ofDim[Int](actions.size)
+    java.util.Arrays.fill(lastActionCount, 0)
     
     loopFromUntil(0, field.height): y =>
       loopFromUntil(0, field.width): x =>
@@ -263,10 +273,8 @@ extends AutoCloseable:
             val theAction = actions(action)
             ind.recordAction(theAction)
             theAction.apply(this, x, y)
-            actionCount(action) += 1
+            lastActionCount(action) += 1
           end if
-
-    actionCount
   
   /**
    * This part of the simulation spends the idle energy for every individual found.
@@ -340,10 +348,9 @@ extends AutoCloseable:
   /**
    * This computes all statistics defined in `StepStatistics` for the current state of the field,
    * also given the array of action counts produced by `performActionsOnIndividuals`.
-   * @param actionCount the array of action counts to populate statistics.
    * @return the statistics for the current step.
    */
-  private def computeStatistics(actionCount: Array[Int]): StepStatistics =
+  private def computeStatistics(): StepStatistics =
     var maxHealth = 0.0
     var sumHealths = 0.0
     var totalFood = 0.0
@@ -394,7 +401,7 @@ extends AutoCloseable:
       maximalHealth = maxHealth,
       totalFood = totalFood,
       maxFood = maxFood,
-      actionCounts = IArray.unsafeFromArray(actionCount),
+      actionCounts = IArray(lastActionCount*),
       maxLife = maxLifeSpan,
       maxChildren = maxChildren,
       maxTravelDistance = maxDistance,
@@ -404,9 +411,9 @@ extends AutoCloseable:
       avgNecessaryInstructionRatio = sumNecessaryInstructionRates / nAliveBacteria,
     )
   
-  private inline def withIteration[T](index: Long)(inline body: => T): T =
+  private inline def runWithinIteration[T](inline body: => T): T =
     checkNotClosed()
-    val frameSeed = s"$baseSeed#$index"
+    val frameSeed = s"$baseSeed#$nIterationsPerformed"
     val seedBytes = ChecksumSupport.md5sum(frameSeed.getBytes).asByteArray
     currentFrameRandom = randomGeneratorFactory.create(seedBytes)
     if persistor != null then persistor.startIteration()
@@ -415,32 +422,34 @@ extends AutoCloseable:
       body
     finally
       isOutsideIterationProper = true
+      nIterationsPerformed += 1
       if persistor != null then persistor.finishIteration()
   
   /**
    * Initializes the field randomly as configured.
    */
-  private def initialize(): Unit = withIteration(0):
-    loopFromUntil(0, field.height): y =>
-      loopFromUntil(0, field.width): x =>
-        val cell = field.getSquare(x, y)
-        cell.eraseEverything()
-        cell.setFood(1e-9)
-        if currentFrameRandom.nextDouble() < config.initialBacteriaProbability then
-          val genome = IArray.tabulate(config.initialGenomeLength)(i => randomInstruction(i))
-          val individual = createBacterium(genome, 0, config.initialHealth, currentFrameRandom.nextInt(4), null)
-          cell.setIndividual(individual)
+  private def initialize(): Unit =
+    assert(nIterationsPerformed == 0)
+    runWithinIteration:
+      loopFromUntil(0, field.height): y =>
+        loopFromUntil(0, field.width): x =>
+          val cell = field.getSquare(x, y)
+          cell.eraseEverything()
+          cell.setFood(1e-9)
+          if currentFrameRandom.nextDouble() < config.initialBacteriaProbability then
+            val genome = IArray.tabulate(config.initialGenomeLength)(i => randomInstruction(i))
+            val individual = createBacterium(genome, 0, config.initialHealth, currentFrameRandom.nextInt(4), null)
+            cell.setIndividual(individual)
   
   /**
    * Performs a single simulation step and returns the statistics computed after performing the step.
    * @return the statistics for the step just performed.
    */
-  def simulationStep(): StepStatistics = withIteration(nIterationsPerformed + 1):
-    nIterationsPerformed += 1
-    val actionCount = performActionsOnIndividuals()
+  def simulationStep(): StepStatistics = runWithinIteration:
+    performActionsOnIndividuals()
     drainIdleEnergy()
     depositFoodAndConvertDebris()
-    computeStatistics(actionCount)
+    computeStatistics()
   
   /**
    * Returns whether simulation can continue.
