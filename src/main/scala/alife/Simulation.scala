@@ -5,7 +5,6 @@ import alife.util.{ChecksumSupport, PseudoStack}
 import alife.util.Loops.*
 
 import java.util.random.{RandomGenerator, RandomGeneratorFactory}
-import scala.annotation.tailrec
 import scala.collection.mutable.ArrayBuffer
 import scala.compiletime.uninitialized
 
@@ -46,7 +45,7 @@ extends AutoCloseable:
    */
   def iterationsPerformed: Long =
     checkOutsideIteration()
-    nIterationsPerformed - 1   // '-1' because initialization counts as an iteration #0, and this is the total count. 
+    nIterationsPerformed - 1   // '-1' because initialization counts as an iteration #0, and this is the total count.
   
   /**
    * Fills the specified array with the summary of the number of actions performed during the last iteration.
@@ -200,25 +199,6 @@ extends AutoCloseable:
           val sq = field.getSquareChecked(x + xi, y + yi)
           if sq.individual != null then recordBacteriumDeathImpl(sq.individual)
           sq.eraseEverything()
-  
-  /**
-   * Returns an individual closest to (`x`, `y`) at a distance not bigger than `maxDist`. If there are multiple such
-   * individual, an arbitrary one is chosen.
-   * @param x the abscissa of the center of the search area.
-   * @param y the ordinate of the center of the search area.
-   * @param maxDistance the maximum distance to consider before giving up.
-   */
-  def findAndDumpClosestIndividual(x: Int, y: Int, maxDistance: Int): Option[Individual] =
-    @tailrec def impl(d: Int): Option[Individual] =
-      if d > maxDistance then None else
-        (-d to d).view.flatMap(dx => Seq(
-          Option(field.getSquareChecked(x + dx, y + d - math.abs(dx)).individual),
-          Option(field.getSquareChecked(x + dx, y - d + math.abs(dx)).individual),
-        ).flatten).headOption match
-          case Some(g) => Some(g)
-          case None => impl(d + 1)
-    checkNotClosed()
-    impl(0)
   
   /**
    * Returns whether one can perform interactive actions (interactions) within the current iteration.

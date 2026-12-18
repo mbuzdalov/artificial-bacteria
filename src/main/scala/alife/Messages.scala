@@ -35,7 +35,7 @@ trait Messages:
   def mouseClickFoodLarge: String
   def mouseClickNukeSmall: String
   def mouseClickNukeLarge: String
-  def mouseClickPrintGenome: String
+  def mouseClickViewIndividual: String
   def mouseClickAddMonster: String
 
 object Messages:
@@ -77,5 +77,5 @@ object Messages:
     override def mouseClickFoodLarge: String = "Add food (large radius)"
     override def mouseClickNukeSmall: String = "Erase all (small radius)"
     override def mouseClickNukeLarge: String = "Erase all (large radius)"
-    override def mouseClickPrintGenome: String = "Print genome to console"
+    override def mouseClickViewIndividual: String = "View individual"
     override def mouseClickAddMonster: String = "Add a monster"

@@ -1,7 +1,7 @@
 package alife
 
 import alife.persistence.{PersistorFactory, SingleSourcePersistor}
-import alife.ui.{PauseButton, ProceduralImages, SoundButton}
+import alife.ui.{IndividualViewer, PauseButton, ProceduralImages, SoundButton}
 import alife.util.Loops.*
 import alife.util.{DelayGate, SwingEx}
 
@@ -87,7 +87,6 @@ object Main:
 
     val smallRadius = properties.getProperty("smallRadius").toInt
     val largeRadius = properties.getProperty("largeRadius").toInt
-    val enableGenomeDumping = properties.getProperty("enableGenomeDumping").toBoolean
     val enableLegend = properties.getProperty("enableLegend").toBoolean
     val legendIsOnRight = properties.getProperty("legendIsOnRight").toBoolean
     val autoPause = properties.getProperty("autoPause").toInt
@@ -185,7 +184,7 @@ object Main:
     val mouseLargeFood = brush(fontSize, JToggleButton(msg.mouseClickFoodLarge))
     val mouseSmallDestroy = brush(fontSize, JToggleButton(msg.mouseClickNukeSmall))
     val mouseLargeDestroy = brush(fontSize, JToggleButton(msg.mouseClickNukeLarge))
-    val mouseDumpGenome = brush(fontSize, JToggleButton(msg.mouseClickPrintGenome))
+    val mouseViewIndividual = brush(fontSize, JToggleButton(msg.mouseClickViewIndividual))
     val mousePutMonster = brush(fontSize, JToggleButton(msg.mouseClickAddMonster))
     
     mousePutMonster.setEnabled(compatibleMonster.nonEmpty)
@@ -193,7 +192,7 @@ object Main:
     val clickCommands = LinkedBlockingDeque[(Simulation, StepStatistics) => Unit]()
     val mouseClickGroup = ButtonGroup()
     mouseClickGroup.add(mouseDoNothing)
-    if enableGenomeDumping then mouseClickGroup.add(mouseDumpGenome)
+    mouseClickGroup.add(mouseViewIndividual)
     mouseClickGroup.add(mouseSmallFood)
     mouseClickGroup.add(mouseLargeFood)
     mouseClickGroup.add(mouseSmallDestroy)
@@ -203,7 +202,7 @@ object Main:
 
     rightPane.add(brush(fontSize, JLabel(msg.mouseClick)))
     rightPane.add(mouseDoNothing)
-    if enableGenomeDumping then rightPane.add(mouseDumpGenome)
+    rightPane.add(mouseViewIndividual)
     rightPane.add(mouseSmallFood)
     rightPane.add(mouseLargeFood)
     rightPane.add(mouseSmallDestroy)
@@ -262,11 +261,12 @@ object Main:
                   then e.placeMonster(x, y, compatibleMonster.get)
           
             // Dumping the genome is an exception to that because it does not modify the state
-            if mouseDumpGenome.isSelected
+            if mouseViewIndividual.isSelected
               then clickCommands.addLast: (e, _) =>
-                e.findAndDumpClosestIndividual(x, y, 21) match
-                  case Some(ind) => println(ind.genome.mkString("IArray(", ", ", ")"))
-                  case None => println("No bacteria nearby")
+                val ind = e.field.getSquare(x, y).individual
+                // this pauses simulation because it is called on the simulation thread
+                // may be a nice feature actually, but this needs to be carefully decided later
+                IndividualViewer.view(ind, e.config)
     
     view.addMouseListener(mouseClickHandler)
 
