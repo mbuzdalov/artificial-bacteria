@@ -21,6 +21,7 @@ import scala.annotation.tailrec
 object Main:
   // these are removed from the config
   // ideally to be configured from UI; to be implemented later
+  private val language = "en"
   private val soundFrequency = 48000f
   private val soundBufferSize = 128
   
@@ -76,7 +77,7 @@ object Main:
     System.setProperty("swing.aatext", "true")
     val properties = loadProperties(args)
 
-    val msg = Messages(properties.getProperty("language"))
+    val msg = Messages(language)
 
     val config = Config.parse(properties)
     val compatibleMonster = Monsters.chooseFor(config.actions)
