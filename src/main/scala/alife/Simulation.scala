@@ -466,10 +466,11 @@ object Simulation:
    *
    * @param protoConfig the prototype configuration to use.
    * @param persistorFactory the (optional) persistor factory to use.
+   * @return the simulation created.
    */
   def apply(protoConfig: Config, persistorFactory: Option[PersistorFactory]): Simulation =
     val config = protoConfig.withFixedSeed
-    val result = new Simulation(
+    new Simulation(
       config = config,
       field = Field(config.fieldWidth, config.fieldHeight),
       randomGeneratorFactory = RandomGeneratorFactory.of(config.randomFactory),
@@ -478,16 +479,12 @@ object Simulation:
         case None => null
         case Some(f) => f.connect(config)
     )
-
-    println(s"Runtime context created with random factory '${config.randomFactory}' and ${
-      if protoConfig.randomSeed == null
-      then s"NEW time-based seed '${config.randomSeed}'"
-      else s"fixed seed '${config.randomSeed}'"
-    }")
-    
-    result
-  end apply
-
+  
+  /**
+   * Creates a new simulation from the given persistor. The configuration is read from the persistor.
+   * @param persistor the persistor to use.
+   * @return the simulation created.
+   */
   def apply(persistor: Persistor): Simulation =
     val config = persistor.config
     new Simulation(
@@ -501,4 +498,3 @@ object Simulation:
   trait GenealogyListener:
     def bacteriumBorn(individual: Individual, parent: Individual, iteration: Long): Unit
     def bacteriumDead(individual: Individual, iteration: Long): Unit
-    
