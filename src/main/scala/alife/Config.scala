@@ -66,6 +66,12 @@ case class Config(fieldWidth: Int, fieldHeight: Int,
     else copy(randomSeed = s"nanoTime:${System.nanoTime()}")
   
   /**
+   * Returns a config which is the prototype of this config. Essentially sets `randomSeed` to `null` if it is not yet.
+   * @return the prototype config.
+   */
+  def prototypeConfig: Config = if randomSeed == null then this else copy(randomSeed = null)
+  
+  /**
    * The checksum of the config. This is computed using the MD5sum algorithm.
    * This is not intended to be cryptographically secure, we just protect against accidental mismatches.
    */
