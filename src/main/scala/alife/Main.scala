@@ -315,7 +315,8 @@ object Main:
     else
       soundController.setField(sim.field)
       
-      val stepStats = simulationDelayGate.runOrWait(sim.simulationStep())
+      simulationDelayGate.runOrWait(sim.simulationStep())
+      val stepStats = StepStatistics.computeFrom(sim)
 
       // Buttons related to interactive actions are enabled or disabled based on whether interactive actions are enabled
       mouseSmallFood.setEnabled(sim.canPerformInteractions)

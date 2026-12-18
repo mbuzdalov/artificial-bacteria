@@ -41,6 +41,14 @@ extends AutoCloseable:
   initialize()
   
   /**
+   * Returns the number of iterations performed in this simulation.
+   * @return the number of iterations performed in this simulation.
+   */
+  def iterationsPerformed: Long =
+    checkOutsideIteration()
+    nIterationsPerformed - 1   // '-1' because initialization counts as an iteration #0, and this is the total count. 
+  
+  /**
    * Fills the specified array with the summary of the number of actions performed during the last iteration.
    * The array needs to have the same length as the number of actions (which can be obtained from `config`).
    * @param destination the array to be filled.
@@ -345,72 +353,6 @@ extends AutoCloseable:
         sq.setDebris(sq.debris * debrisTotalDecay)
         sq.setFood(sq.food + d2e + newFood)
   
-  /**
-   * This computes all statistics defined in `StepStatistics` for the current state of the field,
-   * also given the array of action counts produced by `performActionsOnIndividuals`.
-   * @return the statistics for the current step.
-   */
-  private def computeStatistics(): StepStatistics =
-    var maxHealth = 0.0
-    var sumHealths = 0.0
-    var totalFood = 0.0
-    var maxFood = 0.0
-    var maxGenomeSize = 0
-    var sumGenomeSizes = 0L
-    var nMonsters = 0
-    
-    var maxLifeSpan = 0
-    var maxChildren = 0
-    var maxDistance = 0
-    var maxSpeed = 0.0
-    
-    var sumNecessaryInstructions = 0
-    var sumNecessaryInstructionRates = 0.0
-
-    var nAliveBacteria = 0
-    
-    loopFromUntil(0, field.height): y =>
-      loopFromUntil(0, field.width): x =>
-        val cell = field.getSquare(x, y)
-        totalFood += cell.food
-        maxFood = math.max(maxFood, cell.food)
-        val ind = cell.individual
-        if ind != null then
-          nAliveBacteria += 1
-          sumHealths += ind.health
-          maxHealth = math.max(maxHealth, ind.health)
-          if ind.label < 0 then nMonsters += 1
-          maxGenomeSize = math.max(maxGenomeSize, ind.genome.size)
-          sumGenomeSizes += ind.genome.size
-          maxLifeSpan = math.max(maxLifeSpan, ind.lifeSpan)
-          maxChildren = math.max(maxChildren, ind.numberOfChildren)
-          maxDistance = math.max(maxDistance, ind.travelDistance)
-          maxSpeed = math.max(maxSpeed, ind.averageSpeed)
-          val necessaryInstructions = ind.necessaryInstructions(config)
-          sumNecessaryInstructions += necessaryInstructions
-          sumNecessaryInstructionRates += necessaryInstructions.toDouble / ind.genome.size
-    
-    assert(nBacteriaBornOverall - nBacteriaDeadOverall == nAliveBacteria)
-    
-    StepStatistics(
-      iteration = nIterationsPerformed,
-      maxGenomeSize = maxGenomeSize,
-      averageGenomeSize = sumGenomeSizes.toDouble / nAliveBacteria,
-      numberOfBacteria = nAliveBacteria,
-      averageHealth = sumHealths / nAliveBacteria,
-      maximalHealth = maxHealth,
-      totalFood = totalFood,
-      maxFood = maxFood,
-      actionCounts = IArray(lastActionCount*),
-      maxLife = maxLifeSpan,
-      maxChildren = maxChildren,
-      maxTravelDistance = maxDistance,
-      maxSpeed = maxSpeed,
-      nMonsters = nMonsters,
-      avgNecessaryInstructions = sumNecessaryInstructions.toDouble / nAliveBacteria,
-      avgNecessaryInstructionRatio = sumNecessaryInstructionRates / nAliveBacteria,
-    )
-  
   private inline def runWithinIteration[T](inline body: => T): T =
     checkNotClosed()
     val frameSeed = s"$baseSeed#$nIterationsPerformed"
@@ -442,14 +384,12 @@ extends AutoCloseable:
             cell.setIndividual(individual)
   
   /**
-   * Performs a single simulation step and returns the statistics computed after performing the step.
-   * @return the statistics for the step just performed.
+   * Performs a single simulation step.
    */
-  def simulationStep(): StepStatistics = runWithinIteration:
+  def simulationStep(): Unit = runWithinIteration:
     performActionsOnIndividuals()
     drainIdleEnergy()
     depositFoodAndConvertDebris()
-    computeStatistics()
   
   /**
    * Returns whether simulation can continue.
